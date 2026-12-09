@@ -129,8 +129,9 @@ python tools\cg_probe.py <vm-ip> --distance 80 45 28 60
 ```
 
 Sensor node: copy `firmware/sensor_node/include/secrets.h.example` to `secrets.h`, fill it in,
-then `pio run -t upload` in `firmware/sensor_node`. The router must let the ESP32 and the PC
-reach each other (see the network notes in ARCHITECTURE.md).
+then run `.\firmware\sensor_node\flash.ps1 -Port COM7` (`-SlowCloudDemo` flashes the "before"
+demo build). The router must let the ESP32 and the PC reach each other (see the network notes
+in ARCHITECTURE.md).
 
 ## Tests
 
