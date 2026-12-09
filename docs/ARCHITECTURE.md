@@ -90,3 +90,10 @@ guest exit goes through the Windows hypervisor). To be re-measured with VT-x onc
   by both `clock_gettime()` and `ClockCycles()`.
 - **From Windows over the WiFi bridge** (`tools/cg_probe.py 192.168.1.4`, single-threaded
   gateway v1): replies decode correctly, round trip 0.4 to 1.2 ms.
+
+### With VT-x (Hyper-V off), re-measured 2026-12-09 15:20
+
+VirtualBox log: `HM: HMR3Init: VT-x w/ nested paging and unrestricted guest execution hw support`.
+`rt_check.sh`, 1200 decisions at 20 Hz: p50 76 us, p99 313 us, p99.9 528 us, max 554 us,
+0 misses of 10 ms (before, in NEM mode: p99 651 us, max 2191 us). A 100 ms sleep measured
+100.56 ms (was 104.76 ms in NEM mode).
