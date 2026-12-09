@@ -3,16 +3,18 @@
 # threads and their priorities, plays a 20 Hz flood for 60 s and requires
 # every decision to meet the 10 ms deadline. Exit code 0 = passed.
 cd "$(dirname "$0")" || exit 1
+# Own port and node id, so a real sensor node (id 1, port 5005) never mixes into the test.
+PORT=5105
 
-./canalguardd > rt.log 2>&1 < /dev/null &
+./canalguardd -p $PORT > rt.log 2>&1 < /dev/null &
 GW=$!
 sleep 1
 echo "--- canalguardd threads (pidin) ---"
-pidin -p canalguardd
-alert=$(pidin -p canalguardd | grep -c ' 50f ')
-rx=$(pidin -p canalguardd | grep -c ' 40f ')
+pidin -p canalguardd | grep -E "^ *$GW "
+alert=$(pidin -p canalguardd | grep -E "^ *$GW " | grep -c ' 50f ')
+rx=$(pidin -p canalguardd | grep -E "^ *$GW " | grep -c ' 40f ')
 
-./cg-sim -q -n 1 -s flood -t 50 -k 1200 -e 0,1,2
+./cg-sim -q -p $PORT -n 11 -s flood -t 50 -k 1200 -e 0,1,2
 sim=$?
 kill $GW
 sleep 1

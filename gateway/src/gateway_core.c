@@ -9,7 +9,10 @@ void cg_node_init(cg_node_t *n, uint8_t node_id)
     memset(n, 0, sizeof *n);
     n->node_id = node_id;
     n->level = CG_LEVEL_HIJAU;
+    n->thr_level = CG_LEVEL_HIJAU;
     n->source = CG_SRC_THRESHOLD;
+    n->eta_merah_s = -1.0f;
+    cg_fc_reset(&n->fc);
 }
 
 static int is_new_reading(const cg_node_t *n, const cg_telemetry_t *t)
@@ -22,18 +25,49 @@ static int is_new_reading(const cg_node_t *n, const cg_telemetry_t *t)
     return t->uptime_ms + CG_REBOOT_BACKSTEP_MS < n->last.uptime_ms;
 }
 
+/* Threshold level plus the rise-rate early warning, for a reading with a fresh distance. */
+static void decide(cg_node_t *n, const cg_telemetry_t *t)
+{
+    float d = t->distance_cm;
+    n->thr_level = cg_threshold_level(n->thr_level, d);
+
+    cg_fc_add(&n->fc, t->uptime_ms, d);
+    cg_rise_t r = cg_fc_rise(&n->fc);
+    n->rise_cm_min = r.valid ? r.rise_cm_min : 0.0f;
+    n->eta_merah_s = r.valid ? cg_fc_eta_s(d, r.rise_cm_min, CG_RED_CM) : -1.0f;
+
+    int warn = r.valid && r.rise_cm_min >= CG_EARLY_RISE_CM_MIN &&
+               r.rise_cm_min >= CG_EARLY_T * r.stderr_cm_min &&
+               n->eta_merah_s >= 0.0f && n->eta_merah_s <= CG_EARLY_ETA_S;
+    if (warn) {
+        n->clear_streak = 0;
+        if (n->early_streak < CG_EARLY_STREAK)
+            n->early_streak++;
+        if (n->early_streak >= CG_EARLY_STREAK)
+            n->early = 1;
+    } else {
+        n->early_streak = 0;
+        if (n->clear_streak < CG_EARLY_STREAK)
+            n->clear_streak++;
+        if (n->clear_streak >= CG_EARLY_STREAK)
+            n->early = 0;
+    }
+
+    /* The early warning can raise HIJAU to KUNING, never more: MERAH needs a measured distance. */
+    uint8_t early_level = n->early ? CG_LEVEL_KUNING : CG_LEVEL_HIJAU;
+    n->level = n->thr_level > early_level ? n->thr_level : early_level;
+    n->source = (n->early && n->thr_level < CG_LEVEL_KUNING) ? CG_SRC_PREDICTIVE : CG_SRC_THRESHOLD;
+}
+
 int cg_node_on_telemetry(cg_node_t *n, const cg_telemetry_t *t, uint64_t now_ms, cg_command_t *cmd)
 {
     int fresh = is_new_reading(n, t);
 
     if (fresh) {
-        if (t->flags & CG_FLAG_ULTRASONIC_OK) {
-            n->level = cg_threshold_level(n->level, t->distance_cm);
-            n->source = CG_SRC_THRESHOLD;
-        } else {
-            /* the node sent its last good distance again: hold the level */
-            n->source = CG_SRC_SENSOR_LOST;
-        }
+        if (t->flags & CG_FLAG_ULTRASONIC_OK)
+            decide(n, t);
+        else
+            n->source = CG_SRC_SENSOR_LOST; /* the node resent its last good distance: hold the level */
         n->last = *t;
         n->have_last = 1;
         n->fresh++;
@@ -49,8 +83,8 @@ int cg_node_on_telemetry(cg_node_t *n, const cg_telemetry_t *t, uint64_t now_ms,
     cmd->source = n->source;
     cmd->seq = ++n->cmd_seq;
     cmd->ack_seq = t->seq;
-    cmd->rise_cm_min = 0.0f;
-    cmd->eta_merah_s = -1.0f;
+    cmd->rise_cm_min = n->rise_cm_min;
+    cmd->eta_merah_s = n->eta_merah_s;
     return fresh;
 }
 

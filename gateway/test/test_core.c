@@ -1,5 +1,6 @@
 #include <string.h>
 
+#include "alert_logic.h"
 #include "canalguard_proto.h"
 #include "cg_test.h"
 #include "gateway_core.h"
@@ -150,8 +151,116 @@ static void duplicate_packet_still_counts_as_link_alive(void)
     CHECK_EQ(n.online, 1);
 }
 
+/* One reading every 3 s of node time, like the real node. */
+static void feed(cg_node_t *n, uint32_t i, float d, cg_command_t *c)
+{
+    cg_telemetry_t t = reading(i + 1u, 5000u + i * 3000u, d);
+    cg_node_on_telemetry(n, &t, (uint64_t)i * 3000u, c);
+}
+
+static cg_node_t fn; /* forecast state is about 1 KB, kept off the stack */
+
+static void early_warning_comes_before_50cm_on_a_steady_rise(void)
+{
+    cg_command_t c;
+    cg_node_init(&fn, 1);
+    float first_d = -1.0f;
+    uint8_t first_src = 0xFF;
+    int merah_early = 0;
+    for (uint32_t i = 0; i <= 275; i++) { /* 4 cm/min = 0.2 cm per 3 s, 80 -> 25 cm */
+        float d = 80.0f - 0.2f * (float)i;
+        feed(&fn, i, d, &c);
+        if (c.level >= CG_LEVEL_KUNING && first_d < 0.0f) {
+            first_d = d;
+            first_src = c.source;
+        }
+        if (c.level == CG_LEVEL_MERAH && d > CG_RED_CM)
+            merah_early = 1;
+        if (i == 150) { /* 50 cm: KUNING by threshold now, ETA 20 cm / 4 cm/min = 300 s */
+            CHECK(c.rise_cm_min > 3.9f && c.rise_cm_min < 4.1f);
+            CHECK(c.eta_merah_s > 290.0f && c.eta_merah_s < 310.0f);
+        }
+    }
+    CHECK(first_d > 50.0f);
+    CHECK(first_d <= 70.6f); /* not before the 10-minute rule allows: 70 cm at 4 cm/min */
+    CHECK_EQ(first_src, CG_SRC_PREDICTIVE);
+    CHECK_EQ(merah_early, 0);
+    CHECK_EQ(c.level, CG_LEVEL_MERAH);
+    CHECK_EQ(c.source, CG_SRC_THRESHOLD);
+}
+
+static void prediction_never_gives_merah(void)
+{
+    cg_command_t c;
+    cg_node_init(&fn, 1);
+    int merah_early = 0, predicted = 0;
+    for (uint32_t i = 0; i <= 23; i++) { /* 60 cm/min: 3 cm per step, 100 -> 31 cm */
+        float d = 100.0f - 3.0f * (float)i;
+        feed(&fn, i, d, &c);
+        merah_early |= (c.level == CG_LEVEL_MERAH);
+        predicted |= (c.source == CG_SRC_PREDICTIVE);
+    }
+    CHECK_EQ(merah_early, 0);
+    CHECK_EQ(predicted, 1);
+    CHECK_EQ(c.level, CG_LEVEL_KUNING);
+    feed(&fn, 24, 28.0f, &c);
+    CHECK_EQ(c.level, CG_LEVEL_MERAH);
+}
+
+static void falling_water_never_warns_early(void)
+{
+    cg_command_t c;
+    cg_node_init(&fn, 1);
+    int predicted = 0;
+    for (uint32_t i = 0; i <= 300; i++) { /* 20 -> 80 cm at 4 cm/min */
+        feed(&fn, i, 20.0f + 0.2f * (float)i, &c);
+        predicted |= (c.source == CG_SRC_PREDICTIVE);
+    }
+    CHECK_EQ(predicted, 0);
+    CHECK_EQ(c.level, CG_LEVEL_HIJAU);
+}
+
+static void noisy_water_never_warns_early(void)
+{
+    cg_command_t c;
+    uint32_t s = 4242u;
+    int predicted = 0;
+    for (int run = 0; run < 20; run++) { /* 20 runs of 10 minutes at 51 +- 2 cm and 60 +- 2 cm */
+        cg_node_init(&fn, 1);
+        float base = (run % 2) ? 60.0f : 51.0f;
+        for (uint32_t i = 0; i < 200; i++) {
+            s = s * 1664525u + 1013904223u;
+            float noise = ((float)(s >> 24) - 128.0f) / 128.0f * 2.0f;
+            feed(&fn, i, base + noise, &c);
+            predicted |= (c.source == CG_SRC_PREDICTIVE);
+        }
+    }
+    CHECK_EQ(predicted, 0);
+}
+
+static void early_warning_clears_when_the_rise_stops(void)
+{
+    cg_command_t c;
+    cg_node_init(&fn, 1);
+    uint32_t i = 0;
+    for (; i <= 70; i++) /* 80 -> 66 cm at 4 cm/min */
+        feed(&fn, i, 80.0f - 0.2f * (float)i, &c);
+    CHECK_EQ(c.level, CG_LEVEL_KUNING);
+    CHECK_EQ(c.source, CG_SRC_PREDICTIVE);
+    for (uint32_t k = 0; k < 50; k++, i++) /* flat at 66 cm for 150 s */
+        feed(&fn, i, 66.0f, &c);
+    CHECK_EQ(c.level, CG_LEVEL_HIJAU);
+    CHECK_EQ(c.source, CG_SRC_THRESHOLD);
+    CHECK(c.eta_merah_s < 0.0f || c.eta_merah_s > CG_EARLY_ETA_S);
+}
+
 void test_core_all(void)
 {
+    RUN(early_warning_comes_before_50cm_on_a_steady_rise);
+    RUN(prediction_never_gives_merah);
+    RUN(falling_water_never_warns_early);
+    RUN(noisy_water_never_warns_early);
+    RUN(early_warning_clears_when_the_rise_stops);
     RUN(first_reading_sets_level_and_command);
     RUN(duplicate_and_reordered_packets_are_stale);
     RUN(node_reboot_is_detected);

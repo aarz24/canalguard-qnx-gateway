@@ -2,17 +2,22 @@
  * cg-sim - plays a sensor node: sends simulated telemetry to canalguardd and
  * checks every reply. Exits 0 when the levels the gateway chose match -e.
  *
- *   cg-sim [-H host] [-p port] [-s scenario] [-t period_ms] [-c corrupt_pct]
- *          [-g gap_ms] [-n node_id] [-r seed] [-e levels] [-k steps] [-q]
+ *   cg-sim [-H host] [-p port] [-s scenario] [-t period_ms] [-w node_ms] [-k steps]
+ *          [-c corrupt_pct] [-g gap_ms] [-n node_id] [-r seed] [-e levels] [-a cm] [-q]
  *
  * Scenarios (distance from the sensor down to the water):
- *   steady   80 cm with small noise                    expect 0
- *   flood    80 cm falling to 20 cm                    expect 0,1,2
- *   recede   20 cm rising to 80 cm                     expect 2,1,0
- *   noisy    51 cm +- 2 cm (sits on the KUNING line)   expect 0,1 (changes once)
- *   dropout  45 cm, silent for gap_ms, then 45 cm      expect 1
+ *   steady      80 cm with small noise                         expect 0
+ *   flood       80 cm falling to 20 cm                         expect 0,1,2
+ *   recede      20 cm rising to 80 cm                          expect 2,1,0
+ *   noisy       51 cm +- 2 cm (sits on the KUNING line)        expect 0,1 (changes once)
+ *   dropout     45 cm, silent for gap_ms, then 45 cm           expect 1
+ *   flood-slow  water rising 4 cm/min from 80 cm to 25 cm, in node time
+ *               (use -w 3000 to play 3 s readings fast)        expect 0,1,2 with an early KUNING
  *
+ * -w gives every packet this much node time (uptime) instead of real time, so a
+ * slow flood plays fast. -k stretches a scenario over more steps.
  * -e takes the distinct levels in the order they appear, e.g. 0,1,2.
+ * -a requires the first warning (KUNING or MERAH) while the water is still above cm.
  */
 #include <arpa/inet.h>
 #include <errno.h>
@@ -30,6 +35,8 @@
 
 #define REPLY_TIMEOUT_MS 300
 #define MAX_LEVELS       64
+
+static const char *SOURCE_NAMES[] = { "threshold", "predictive", "sensor-lost" };
 
 static uint32_t rng_state = 2463534242u;
 
@@ -67,11 +74,12 @@ typedef struct {
 } scenario_t;
 
 static const scenario_t SCENARIOS[] = {
-    { "steady", 50 }, { "flood", 120 }, { "recede", 120 }, { "noisy", 200 }, { "dropout", 40 },
+    { "steady", 50 },  { "flood", 120 },   { "recede", 120 },
+    { "noisy", 200 },  { "dropout", 40 },  { "flood-slow", 276 },
 };
 
-/* Distance for step i of n. */
-static float scenario_distance(const char *s, int i, int n)
+/* Distance for step i of n; t_min is the node time in minutes since the start. */
+static float scenario_distance(const char *s, int i, int n, double t_min)
 {
     float f = (n > 1) ? (float)i / (float)(n - 1) : 0.0f;
     if (!strcmp(s, "steady"))
@@ -82,6 +90,10 @@ static float scenario_distance(const char *s, int i, int n)
         return 20.0f + 60.0f * f;
     if (!strcmp(s, "noisy"))
         return 51.0f + uniform(-2.0f, 2.0f);
+    if (!strcmp(s, "flood-slow")) {
+        float d = 80.0f - 4.0f * (float)t_min;
+        return d < 25.0f ? 25.0f : d;
+    }
     return 45.0f; /* dropout */
 }
 
@@ -104,29 +116,33 @@ int main(int argc, char **argv)
     const char *expect = NULL;
     int port = (int)CG_PORT_GATEWAY;
     int period_ms = 100;
+    int warp_ms = 0;
     int corrupt_pct = 0;
     int gap_ms = 12000;
     int node_id = 1;
     int quiet = 0;
     int steps_override = 0;
+    float assert_cm = -1.0f;
     int opt;
-    while ((opt = getopt(argc, argv, "H:p:s:t:c:g:n:r:e:k:q")) != -1) {
+    while ((opt = getopt(argc, argv, "H:p:s:t:w:c:g:n:r:e:k:a:q")) != -1) {
         switch (opt) {
         case 'H': host = optarg; break;
         case 'p': port = atoi(optarg); break;
         case 's': scenario = optarg; break;
         case 't': period_ms = atoi(optarg); break;
+        case 'w': warp_ms = atoi(optarg); break;
         case 'c': corrupt_pct = atoi(optarg); break;
         case 'g': gap_ms = atoi(optarg); break;
         case 'n': node_id = atoi(optarg); break;
         case 'r': rng_state = (uint32_t)strtoul(optarg, NULL, 0) | 1u; break;
         case 'e': expect = optarg; break;
         case 'k': steps_override = atoi(optarg); break;
+        case 'a': assert_cm = (float)atof(optarg); break;
         case 'q': quiet = 1; break;
         default:
-            fprintf(stderr, "usage: %s [-H host] [-p port] [-s steady|flood|recede|noisy|dropout] "
-                            "[-t period_ms] [-c corrupt_pct] [-g gap_ms] [-n node] [-r seed] [-e 0,1,2] "
-                            "[-k steps] [-q]\n",
+            fprintf(stderr, "usage: %s [-H host] [-p port] [-s steady|flood|recede|noisy|dropout|flood-slow] "
+                            "[-t period_ms] [-w node_ms] [-k steps] [-c corrupt_pct] [-g gap_ms] [-n node] "
+                            "[-r seed] [-e 0,1,2] [-a cm] [-q]\n",
                     argv[0]);
             return 2;
         }
@@ -157,6 +173,8 @@ int main(int argc, char **argv)
     unsigned sent = 0, corrupted = 0, replies = 0, timeouts = 0, bad_replies = 0, wrong_ack = 0, leaked = 0;
     uint32_t max_decision_us = 0;
     uint64_t rtt_sum_us = 0, rtt_max_us = 0;
+    float first_warn_cm = -1.0f;
+    uint8_t first_warn_src = 0;
     uint8_t own_level = CG_LEVEL_HIJAU;
     uint32_t seq = 0;
     uint64_t start = mono_ns();
@@ -169,14 +187,17 @@ int main(int argc, char **argv)
         sleep_until(next);
         next += (uint64_t)period_ms * 1000000ull;
 
-        float d = scenario_distance(scenario, i, steps);
+        uint32_t uptime = warp_ms ? 5000u + (uint32_t)i * (uint32_t)warp_ms
+                                  : (uint32_t)((mono_ns() - start) / 1000000ull) + 5000u;
+        double t_min = (double)(uptime - 5000u) / 60000.0;
+        float d = scenario_distance(scenario, i, steps, t_min);
         own_level = cg_threshold_level(own_level, d);
         cg_telemetry_t t;
         memset(&t, 0, sizeof t);
         t.node_id = (uint8_t)node_id;
         t.flags = CG_FLAG_DHT_OK | CG_FLAG_ULTRASONIC_OK | CG_FLAG_LIGHT_OK | CG_FLAG_WIND_OK | CG_FLAG_ADS_OK;
         t.seq = ++seq;
-        t.uptime_ms = (uint32_t)((mono_ns() - start) / 1000000ull) + 5000u;
+        t.uptime_ms = uptime;
         t.distance_cm = d;
         t.temp_c = 28.0f;
         t.hum_pct = 80.0f;
@@ -232,9 +253,16 @@ int main(int argc, char **argv)
             max_decision_us = c.decision_us;
         if ((nlevels == 0 || levels[nlevels - 1] != c.level) && nlevels < MAX_LEVELS)
             levels[nlevels++] = c.level;
-        if (!quiet)
-            printf("seq %3u  %6.1f cm  -> level %u  rtt %llu us\n", seq, (double)d, c.level,
-                   (unsigned long long)rtt_us);
+        if (first_warn_cm < 0.0f && c.level >= CG_LEVEL_KUNING) {
+            first_warn_cm = d;
+            first_warn_src = c.source;
+        }
+        if (!quiet) {
+            printf("seq %3u  %6.1f cm  -> level %u (%s)", seq, (double)d, c.level, SOURCE_NAMES[c.source]);
+            if (c.eta_merah_s >= 0.0f)
+                printf("  rising %.1f cm/min, MERAH in ~%.1f min", (double)c.rise_cm_min, c.eta_merah_s / 60.0);
+            printf("  rtt %llu us\n", (unsigned long long)rtt_us);
+        }
     }
 
     char seen[3 * MAX_LEVELS + 1] = "";
@@ -249,10 +277,17 @@ int main(int argc, char **argv)
         for (int i = 0; ok && i < nwant; i++)
             ok = want[i] == levels[i];
     }
-    printf("%s %-8s node %d: sent %u (corrupted %u), replies %u, timeouts %u, bad %u, wrong-ack %u, "
-           "answered-corrupt %u | levels %s%s%s | rtt avg %llu max %llu us | decision max %u us\n",
+    if (assert_cm >= 0.0f)
+        ok = ok && first_warn_cm > assert_cm;
+
+    char warn[96] = "";
+    if (first_warn_cm >= 0.0f)
+        snprintf(warn, sizeof warn, " | first warning at %.1f cm (%s)", (double)first_warn_cm,
+                 SOURCE_NAMES[first_warn_src]);
+    printf("%s %-10s node %d: sent %u (corrupted %u), replies %u, timeouts %u, bad %u, wrong-ack %u, "
+           "answered-corrupt %u | levels %s%s%s%s | rtt avg %llu max %llu us | decision max %u us\n",
            ok ? "PASS" : "FAIL", scenario, node_id, sent, corrupted, replies, timeouts, bad_replies, wrong_ack,
-           leaked, seen[0] ? seen : "-", expect ? " want " : "", expect ? expect : "",
+           leaked, seen[0] ? seen : "-", expect ? " want " : "", expect ? expect : "", warn,
            (unsigned long long)(replies ? rtt_sum_us / replies : 0), (unsigned long long)rtt_max_us,
            max_decision_us);
     close(fd);

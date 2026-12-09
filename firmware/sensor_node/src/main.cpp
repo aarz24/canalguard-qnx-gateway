@@ -324,8 +324,12 @@ bool exchangeWithGateway() {
     lastGatewayOkMs = millis();
     gatewayEverOk   = true;
     gwReplies++;
-    Serial.printf("[GATEWAY]    #%lu -> %s (%s) | decided in %lu us | round trip %lu ms\n",
-                  (unsigned long)t.seq, LEVEL_NAMES[c.level], SOURCE_NAMES[c.source],
+    char trend[64] = "";
+    if (c.eta_merah_s >= 0)
+      snprintf(trend, sizeof trend, " | rising %.1f cm/min, MERAH in ~%.1f min",
+               c.rise_cm_min, c.eta_merah_s / 60.0f);
+    Serial.printf("[GATEWAY]    #%lu -> %s (%s)%s | decided in %lu us | round trip %lu ms\n",
+                  (unsigned long)t.seq, LEVEL_NAMES[c.level], SOURCE_NAMES[c.source], trend,
                   (unsigned long)c.decision_us, rtt);
     return true;
   }

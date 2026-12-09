@@ -4,9 +4,9 @@
 #   make qnx         cross-compile everything for QNX 8.0 x86_64 with qcc (load qnxsdp-env first)
 
 CFLAGS_COMMON := -std=gnu11 -O2 -Wall -Wextra -Werror -I../proto -Isrc
-CORE_SRCS     := src/alert_logic.c src/gateway_core.c src/latency.c
-TEST_SRCS     := test/test_main.c test/test_proto.c test/test_alert.c test/test_core.c \
-                 test/test_latency.c test/test_ring.c $(CORE_SRCS)
+CORE_SRCS     := src/alert_logic.c src/forecast.c src/gateway_core.c src/latency.c
+TEST_SRCS     := test/test_main.c test/test_proto.c test/test_alert.c test/test_forecast.c \
+                 test/test_core.c test/test_latency.c test/test_ring.c $(CORE_SRCS)
 DEPS          := $(wildcard src/*.h) $(wildcard test/*.h) ../proto/canalguard_proto.h
 
 HOST_CC   ?= gcc

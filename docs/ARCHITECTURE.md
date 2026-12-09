@@ -99,6 +99,32 @@ command 43 to 116 us, gateway-measured `recvfrom()` to `sendto()` 350 to 500 us,
 seen by the node 8 to 40 ms (over WiFi). The node runs in `mode GATEWAY` and drives the 3-color
 display through ESP-NOW.
 
+## Rise-rate forecast and early KUNING (`gateway/src/forecast.c`, `gateway/src/gateway_core.c`)
+
+- Each node keeps at most one distance sample per second from the last 90 s of node time. A
+  least-squares line through them gives the rise rate in cm/min and its standard error.
+- The time to MERAH is (distance - 30 cm) / rise rate. It is sent to the node in every command
+  (`rise_cm_min`, `eta_merah_s`) and shown in the gateway log.
+- **Early KUNING:** while the measured level is still HIJAU, the gateway raises KUNING (source
+  `predictive`) when the water rises at least 1 cm/min, reaches MERAH within 10 min at that rate,
+  and the rise is at least 3 standard errors (so noise doesn't trigger it), for 3 decisions in a
+  row. It clears after 3 decisions without.
+- **MERAH only comes from a measured distance**, never from the forecast.
+- Unit tests cover the rate on straight and noisy series, the 90 s window, 32-bit uptime
+  wraparound, node reboots, the 10-minute rule, 20 runs of noisy water at 51 cm and 60 cm (no
+  early warning), falling water (none), and clearing when the rise stops.
+- End to end on QNX (`e2e.sh`, scenario `flood-slow`: 4 cm/min from 80 cm, 3 s readings played
+  fast): `HIJAU -> KUNING at 69.6 cm (predictive), rising 4.0 cm/min, MERAH in ~9.9 min`, about
+  5 minutes of node time before the water reached 50 cm.
+
+## Host power plan and VM timing
+
+The VM's virtual CPUs are ordinary Windows threads, so Windows can delay them. One run under the
+Balanced power plan at night (CPU at 45 % of nominal speed) had one decision take 11.9 ms. With
+the High performance plan, `rt_check.sh` measured p50 41 us, p99 133 us, p99.9 165 us, max 315 us,
+0 misses of 10 ms in 1200 decisions. This jitter comes from the host, not from QNX; on real
+hardware (for example a Raspberry Pi 5 running QNX directly) it would not exist.
+
 ## Network setup notes
 
 - **Same WiFi band.** The home router (ZTE F670L) did not pass traffic between its 2.4 GHz and

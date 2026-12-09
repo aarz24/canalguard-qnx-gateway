@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include "canalguard_proto.h"
+#include "forecast.h"
 
 /* A node's uptime going back by more than this means it rebooted (not packet reordering). */
 #define CG_REBOOT_BACKSTEP_MS 10000u
@@ -15,17 +16,30 @@
 /* A node with no valid packet for this long is reported offline. */
 #define CG_LINK_TIMEOUT_MS 10000u
 
+/* Early KUNING while the measured level is still HIJAU, when all of these hold: */
+#define CG_EARLY_RISE_CM_MIN 1.0f   /* the water rises at least 1 cm/min, */
+#define CG_EARLY_ETA_S       600.0f /* it reaches MERAH within 10 min at that rate, */
+#define CG_EARLY_T           3.0f   /* the rise is at least 3 standard errors (not noise), */
+#define CG_EARLY_STREAK      3      /* for 3 decisions in a row. It clears after 3 decisions without. */
+
 typedef struct {
     uint8_t        node_id;
-    uint8_t        level;      /* level the gateway last decided */
-    uint8_t        source;     /* CG_SRC_* behind that level */
-    int            have_last;  /* a valid reading has been processed */
-    int            online;     /* a valid packet arrived within CG_LINK_TIMEOUT_MS */
-    uint32_t       cmd_seq;    /* commands produced for this node */
-    uint64_t       last_rx_ms; /* gateway clock of the last valid packet (new or not) */
-    uint32_t       fresh;      /* new readings processed */
-    uint32_t       stale;      /* duplicate or out-of-order packets */
-    cg_telemetry_t last;       /* last new reading */
+    uint8_t        level;        /* level sent to the node: max(thr_level, early warning) */
+    uint8_t        source;       /* CG_SRC_* behind that level */
+    uint8_t        thr_level;    /* threshold-only level, with hysteresis */
+    int            have_last;    /* a valid reading has been processed */
+    int            online;       /* a valid packet arrived within CG_LINK_TIMEOUT_MS */
+    int            early;        /* early KUNING active */
+    int            early_streak; /* decisions in a row meeting the early-warning rule */
+    int            clear_streak; /* decisions in a row not meeting it */
+    float          rise_cm_min;  /* latest rise-rate estimate, 0 if unknown */
+    float          eta_merah_s;  /* seconds to MERAH at that rate, -1 if not rising or unknown */
+    uint32_t       cmd_seq;      /* commands produced for this node */
+    uint64_t       last_rx_ms;   /* gateway clock of the last valid packet (new or not) */
+    uint32_t       fresh;        /* new readings processed */
+    uint32_t       stale;        /* duplicate or out-of-order packets */
+    cg_telemetry_t last;         /* last new reading */
+    cg_forecast_t  fc;           /* recent distances for the rise rate */
 } cg_node_t;
 
 void cg_node_init(cg_node_t *n, uint8_t node_id);

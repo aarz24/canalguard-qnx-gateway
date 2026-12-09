@@ -83,6 +83,8 @@ typedef struct {
     uint32_t seq;
     uint32_t gap_ms;     /* EV_OFFLINE, EV_ONLINE: time since the previous packet */
     uint32_t latency_us;
+    float    rise_cm_min;
+    float    eta_merah_s; /* < 0: not rising or unknown */
     uint32_t addr;
     uint16_t port;
 } event_t;
@@ -187,6 +189,7 @@ static void handle_packet(const rx_item_t *it)
     int created, came_back = 0;
     uint32_t gap_ms = 0;
     uint8_t before, after, source;
+    float rise, eta;
 
     pthread_mutex_lock(&S.lock);
     if (curprio)
@@ -207,6 +210,8 @@ static void handle_packet(const rx_item_t *it)
     S.st.packets++;
     after = n->level;
     source = n->source;
+    rise = n->rise_cm_min;
+    eta = n->eta_merah_s;
     pthread_mutex_unlock(&S.lock);
 
     /* The deadline-critical part: finish the command and send it. */
@@ -239,6 +244,8 @@ static void handle_packet(const rx_item_t *it)
     e.distance_cm = it->t.distance_cm;
     e.seq = it->t.seq;
     e.latency_us = latency;
+    e.rise_cm_min = rise;
+    e.eta_merah_s = eta;
     e.addr = it->addr;
     e.port = it->port;
     if (created) {
@@ -346,9 +353,11 @@ static void print_event(const event_t *e)
         printf("node %u: first packet, from %s:%u\n", e->node_id, ip_str(e->addr, ip, sizeof ip), ntohs(e->port));
         break;
     case EV_LEVEL:
-        printf("node %u: %s -> %s at %.1f cm (%s), decided and sent in %u us\n", e->node_id,
-               cg_level_name(e->from_level), cg_level_name(e->to_level), (double)e->distance_cm,
-               cg_source_name(e->source), e->latency_us);
+        printf("node %u: %s -> %s at %.1f cm (%s)", e->node_id, cg_level_name(e->from_level),
+               cg_level_name(e->to_level), (double)e->distance_cm, cg_source_name(e->source));
+        if (e->eta_merah_s >= 0.0f)
+            printf(", rising %.1f cm/min, MERAH in ~%.1f min", (double)e->rise_cm_min, e->eta_merah_s / 60.0);
+        printf(", decided and sent in %u us\n", e->latency_us);
         break;
     case EV_OFFLINE:
         printf("node %u: OFFLINE after %.1f s without telemetry (level %s kept)\n", e->node_id,
@@ -420,10 +429,17 @@ static void report(int final)
            atomic_load(&g_ev_dropped));
     if (prio)
         printf("  cg-alert effective priority while handling packets: %d\n", prio);
-    for (int i = 0; i < count; i++)
-        printf("  node %u: %s (%s), %s, last %.1f cm, seq %u\n", nodes[i].node_id, cg_level_name(nodes[i].level),
+    for (int i = 0; i < count; i++) {
+        printf("  node %u: %s (%s), %s, last %.1f cm, seq %u", nodes[i].node_id, cg_level_name(nodes[i].level),
                cg_source_name(nodes[i].source), nodes[i].online ? "online" : "OFFLINE",
                (double)nodes[i].last.distance_cm, nodes[i].last.seq);
+        if (nodes[i].eta_merah_s >= 0.0f)
+            printf(", rising %.1f cm/min, MERAH in ~%.1f min", (double)nodes[i].rise_cm_min,
+                   nodes[i].eta_merah_s / 60.0);
+        else if (nodes[i].rise_cm_min != 0.0f)
+            printf(", trend %+.1f cm/min", (double)nodes[i].rise_cm_min);
+        printf("\n");
+    }
 }
 
 static void *report_main(void *arg)
