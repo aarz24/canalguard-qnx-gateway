@@ -20,8 +20,10 @@
  *   main       default (10)   Sets everything up, waits for SIGINT or SIGTERM,
  *                             prints the final summary.
  *
- * Latency is measured from recvfrom() returning in cg-rx to sendto() returning
- * in cg-alert. A decision slower than the deadline (default 10 ms) is a miss.
+ * Latency is measured from the moment io-sock received the packet (SO_TIMESTAMP
+ * on the monotonic clock, so time spent waiting in the socket buffer counts) to
+ * sendto() returning in cg-alert. A decision slower than the deadline (default
+ * 10 ms) is a miss.
  *
  *   canalguardd [-p port] [-d deadline_us] [-N] [-v]
  *     -N  no real-time priorities: every thread runs at the default priority
@@ -43,6 +45,7 @@
 #include <sys/neutrino.h>
 #include <sys/socket.h>
 #include <sys/syspage.h>
+#include <sys/uio.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -63,9 +66,11 @@
 /* cg-rx -> cg-alert */
 typedef struct {
     cg_telemetry_t t;
-    uint64_t       rx_cycles; /* ClockCycles() when recvfrom() returned */
+    uint64_t       rx_cycles; /* ClockCycles() when recvmsg() returned */
+    uint32_t       queue_us;  /* io-sock received the packet -> recvmsg() returned (socket buffer wait) */
     uint32_t       addr;      /* sender, network byte order */
     uint16_t       port;      /* sender, network byte order */
+    uint8_t        stamped;   /* queue_us comes from an io-sock arrival time */
 } rx_item_t;
 
 CG_DEFINE_RING(rx_ring, rx_item_t, 64)
@@ -92,11 +97,13 @@ typedef struct {
 CG_DEFINE_RING(ev_ring, event_t, 256)
 
 typedef struct {
-    uint64_t packets;     /* valid packets handled */
-    uint64_t stale;       /* duplicate or out-of-order packets */
+    uint64_t packets;      /* valid packets handled */
+    uint64_t stale;        /* duplicate or out-of-order packets */
     uint64_t replies;
     uint64_t send_errors;
-    uint64_t table_full;  /* packets from a node beyond MAX_NODES */
+    uint64_t table_full;   /* packets from a node beyond MAX_NODES */
+    uint64_t stamped;      /* packets with an arrival time from io-sock */
+    uint32_t max_queue_us; /* longest socket-buffer wait */
 } alert_stats_t;
 
 /* Written by cg-alert, read by cg-report and main. */
@@ -129,6 +136,11 @@ static uint64_t mono_ms(void)
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (uint64_t)ts.tv_sec * 1000u + (uint64_t)ts.tv_nsec / 1000000u;
+}
+
+static uint32_t add_sat(uint32_t a, uint32_t b)
+{
+    return a > UINT32_MAX - b ? UINT32_MAX : a + b;
 }
 
 static uint32_t cycles_to_us(uint64_t start, uint64_t end)
@@ -208,14 +220,18 @@ static void handle_packet(const rx_item_t *it)
     if (!cg_node_on_telemetry(n, &it->t, now, &cmd))
         S.st.stale++;
     S.st.packets++;
+    S.st.stamped += it->stamped;
+    if (it->queue_us > S.st.max_queue_us)
+        S.st.max_queue_us = it->queue_us;
     after = n->level;
     source = n->source;
     rise = n->rise_cm_min;
     eta = n->eta_merah_s;
     pthread_mutex_unlock(&S.lock);
 
-    /* The deadline-critical part: finish the command and send it. */
-    cmd.decision_us = cycles_to_us(it->rx_cycles, ClockCycles());
+    /* The deadline-critical part: finish the command and send it. Times count from the moment
+     * io-sock received the packet, so waiting in the socket buffer counts too. */
+    cmd.decision_us = add_sat(it->queue_us, cycles_to_us(it->rx_cycles, ClockCycles()));
     cg_command_seal(&cmd);
     struct sockaddr_in to;
     memset(&to, 0, sizeof to);
@@ -223,7 +239,7 @@ static void handle_packet(const rx_item_t *it)
     to.sin_addr.s_addr = it->addr;
     to.sin_port = it->port;
     ssize_t sent = sendto(g_fd, &cmd, sizeof cmd, 0, (struct sockaddr *)&to, sizeof to);
-    uint32_t latency = cycles_to_us(it->rx_cycles, ClockCycles());
+    uint32_t latency = add_sat(it->queue_us, cycles_to_us(it->rx_cycles, ClockCycles()));
 
     pthread_mutex_lock(&S.lock);
     if (sent == (ssize_t)sizeof cmd)
@@ -308,15 +324,53 @@ static void *alert_main(void *arg)
 
 /* ---- cg-rx ------------------------------------------------------------ */
 
+/* Microseconds between io-sock receiving the packet (SO_TIMESTAMP, monotonic clock) and now;
+ * 0 if the packet carries no usable arrival time. */
+static uint32_t socket_wait_us(struct msghdr *mh, const struct timespec *now, int *stamped)
+{
+    *stamped = 0;
+    if (mh->msg_flags & MSG_CTRUNC)
+        return 0;
+    for (struct cmsghdr *c = CMSG_FIRSTHDR(mh); c; c = CMSG_NXTHDR(mh, c)) {
+        if (c->cmsg_level != SOL_SOCKET || c->cmsg_type != SCM_MONOTONIC ||
+            c->cmsg_len < CMSG_LEN(sizeof(struct timespec)))
+            continue;
+        struct timespec at;
+        memcpy(&at, CMSG_DATA(c), sizeof at);
+        int64_t ns = (int64_t)(now->tv_sec - at.tv_sec) * 1000000000 + (now->tv_nsec - at.tv_nsec);
+        if (ns < 0 || ns > 120 * (int64_t)1000000000)
+            return 0; /* not on the same clock: ignore */
+        *stamped = 1;
+        return (uint32_t)(ns / 1000);
+    }
+    return 0;
+}
+
 static void *rx_main(void *arg)
 {
     (void)arg;
     for (;;) {
         unsigned char buf[256];
         struct sockaddr_in from;
-        socklen_t from_len = sizeof from;
-        ssize_t len = recvfrom(g_fd, buf, sizeof buf, 0, (struct sockaddr *)&from, &from_len);
+        union {
+            struct cmsghdr align;
+            unsigned char space[CMSG_SPACE(sizeof(struct timespec)) + CMSG_SPACE(sizeof(struct timeval))];
+        } ctl;
+        struct iovec iov;
+        iov.iov_base = buf;
+        iov.iov_len = sizeof buf;
+        struct msghdr mh;
+        memset(&mh, 0, sizeof mh);
+        mh.msg_name = &from;
+        mh.msg_namelen = sizeof from;
+        mh.msg_iov = &iov;
+        mh.msg_iovlen = 1;
+        mh.msg_control = ctl.space;
+        mh.msg_controllen = sizeof ctl.space;
+        ssize_t len = recvmsg(g_fd, &mh, 0);
         uint64_t stamp = ClockCycles();
+        struct timespec now;
+        clock_gettime(CLOCK_MONOTONIC, &now);
         if (len < 0) {
             if (errno != EINTR) {
                 atomic_fetch_add_explicit(&g_recv_errors, 1, memory_order_relaxed);
@@ -330,6 +384,9 @@ static void *rx_main(void *arg)
             atomic_fetch_add_explicit(&g_bad[rc], 1, memory_order_relaxed);
             continue;
         }
+        int stamped;
+        it.queue_us = socket_wait_us(&mh, &now, &stamped);
+        it.stamped = (uint8_t)stamped;
         it.rx_cycles = stamp;
         it.addr = from.sin_addr.s_addr;
         it.port = from.sin_port;
@@ -427,6 +484,8 @@ static void report(int final)
            atomic_load(&g_bad[CG_ERR_VERSION]), atomic_load(&g_bad[CG_ERR_CRC]), atomic_load(&g_bad[CG_ERR_RANGE]),
            st.replies, st.send_errors, atomic_load(&g_rx_overflow), atomic_load(&g_pulse_errors),
            atomic_load(&g_ev_dropped));
+    printf("  arrival times from io-sock: %" PRIu64 " of %" PRIu64 " packets; longest socket-buffer wait %u us\n",
+           st.stamped, st.packets, st.max_queue_us);
     if (prio)
         printf("  cg-alert effective priority while handling packets: %d\n", prio);
     for (int i = 0; i < count; i++) {
@@ -532,6 +591,11 @@ int main(int argc, char **argv)
         perror("bind");
         return 1;
     }
+    /* Ask io-sock to stamp every datagram with its arrival time on the monotonic clock,
+     * so the latency includes any time a packet waits in the socket buffer. */
+    int ts_clock = SO_TS_MONOTONIC, ts_on = 1;
+    int arrival_ts = setsockopt(g_fd, SOL_SOCKET, SO_TS_CLOCK, &ts_clock, sizeof ts_clock) == 0 &&
+                     setsockopt(g_fd, SOL_SOCKET, SO_TIMESTAMP, &ts_on, sizeof ts_on) == 0;
 
     /* Private: no other process may attach. Fixed priority: receiving a pulse never
      * changes the receiving thread's priority. */
@@ -597,6 +661,8 @@ int main(int argc, char **argv)
            pi_rc == 0 ? "priority inheritance" : "default protocol", locked ? "yes" : "no");
     printf("  ClockCycles: %" PRIu64 " per second; 100 ms sleep measured %.2f ms (clock_gettime), %.2f ms (ClockCycles)\n",
            g_cps, ms_clock, ms_cycles);
+    printf("  latency measured from: %s\n", arrival_ts ? "io-sock packet arrival (SO_TIMESTAMP, SO_TS_MONOTONIC)"
+                                                       : "recvmsg() return (arrival timestamps unavailable)");
 
     int sig = 0;
     sigwait(&sigs, &sig);

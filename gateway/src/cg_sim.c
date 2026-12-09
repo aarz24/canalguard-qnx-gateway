@@ -3,7 +3,11 @@
  * checks every reply. Exits 0 when the levels the gateway chose match -e.
  *
  *   cg-sim [-H host] [-p port] [-s scenario] [-t period_ms] [-w node_ms] [-k steps]
- *          [-c corrupt_pct] [-g gap_ms] [-n node_id] [-r seed] [-e levels] [-a cm] [-q]
+ *          [-c corrupt_pct] [-g gap_ms] [-n node_id] [-r seed] [-e levels] [-a cm]
+ *          [-T reply_timeout_ms] [-q]
+ *
+ * -T: how long to wait for each reply (default 300 ms, like the real node). A late
+ * reply to an earlier packet counts as wrong-ack.
  *
  * Scenarios (distance from the sensor down to the water):
  *   steady      80 cm with small noise                         expect 0
@@ -33,7 +37,6 @@
 #include "alert_logic.h"
 #include "canalguard_proto.h"
 
-#define REPLY_TIMEOUT_MS 300
 #define MAX_LEVELS       64
 
 static const char *SOURCE_NAMES[] = { "threshold", "predictive", "sensor-lost" };
@@ -123,8 +126,9 @@ int main(int argc, char **argv)
     int quiet = 0;
     int steps_override = 0;
     float assert_cm = -1.0f;
+    int reply_timeout_ms = 300;
     int opt;
-    while ((opt = getopt(argc, argv, "H:p:s:t:w:c:g:n:r:e:k:a:q")) != -1) {
+    while ((opt = getopt(argc, argv, "H:p:s:t:w:c:g:n:r:e:k:a:T:q")) != -1) {
         switch (opt) {
         case 'H': host = optarg; break;
         case 'p': port = atoi(optarg); break;
@@ -138,11 +142,12 @@ int main(int argc, char **argv)
         case 'e': expect = optarg; break;
         case 'k': steps_override = atoi(optarg); break;
         case 'a': assert_cm = (float)atof(optarg); break;
+        case 'T': reply_timeout_ms = atoi(optarg); break;
         case 'q': quiet = 1; break;
         default:
             fprintf(stderr, "usage: %s [-H host] [-p port] [-s steady|flood|recede|noisy|dropout|flood-slow] "
                             "[-t period_ms] [-w node_ms] [-k steps] [-c corrupt_pct] [-g gap_ms] [-n node] "
-                            "[-r seed] [-e 0,1,2] [-a cm] [-q]\n",
+                            "[-r seed] [-e 0,1,2] [-a cm] [-T reply_timeout_ms] [-q]\n",
                     argv[0]);
             return 2;
         }
@@ -222,7 +227,7 @@ int main(int argc, char **argv)
         sent++;
 
         /* A corrupted packet must get no reply; a good one must get exactly one. */
-        int wait_ms = is_corrupt ? 50 : REPLY_TIMEOUT_MS;
+        int wait_ms = is_corrupt ? 50 : reply_timeout_ms;
         struct pollfd pfd = { .fd = fd, .events = POLLIN, .revents = 0 };
         if (poll(&pfd, 1, wait_ms) <= 0) {
             if (!is_corrupt)

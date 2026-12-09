@@ -21,7 +21,7 @@ QNX_CC      ?= qcc
 QNX_VARIANT ?= gcc_ntox86_64
 QNX_OUT     := build/qnx-x86_64
 QNX_CFLAGS  := -V$(QNX_VARIANT) $(CFLAGS_COMMON)
-QNX_BINS    := $(QNX_OUT)/cg_tests $(QNX_OUT)/canalguardd $(QNX_OUT)/cg-sim
+QNX_BINS    := $(QNX_OUT)/cg_tests $(QNX_OUT)/canalguardd $(QNX_OUT)/cg-sim $(QNX_OUT)/cg-hog
 
 .PHONY: host-test qnx clean
 
@@ -45,6 +45,10 @@ $(QNX_OUT)/canalguardd: src/canalguardd.c $(CORE_SRCS) $(DEPS)
 $(QNX_OUT)/cg-sim: src/cg_sim.c src/alert_logic.c $(DEPS)
 	@mkdir -p $(@D)
 	$(QNX_CC) $(QNX_CFLAGS) -o $@ src/cg_sim.c src/alert_logic.c -lsocket -lm
+
+$(QNX_OUT)/cg-hog: src/cg_hog.c
+	@mkdir -p $(@D)
+	$(QNX_CC) $(QNX_CFLAGS) -o $@ src/cg_hog.c
 
 clean:
 	rm -rf build

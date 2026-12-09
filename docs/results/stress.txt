@@ -1,0 +1,29 @@
+# stress.sh on QNX 8.0 (VirtualBox, VT-x, 2 vCPU), 2026-12-10 02:30 WIB
+
+== baseline: real-time priorities, no load ==
+PASS flood      node 21: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 437 max 2037 us | decision max 330 us
+  arrival times from io-sock: 186 of 186 packets; longest socket-buffer wait 246 us
+  arrival times from io-sock: 385 of 385 packets; longest socket-buffer wait 255 us
+  arrival times from io-sock: 583 of 583 packets; longest socket-buffer wait 312 us
+final: 600 decisions | latency p50 186 us, p99 307 us, p99.9 372 us, max 372 us, mean 195 us | misses 0 (deadline 10000 us)
+  arrival times from io-sock: 600 of 600 packets; longest socket-buffer wait 312 us
+== CPU load: real-time priorities ==
+cg-hog: 2 busy threads at SCHED_FIFO 15 for 31 s (io-sock at 21)
+cg-hog: stopped after 31 s
+PASS flood      node 22: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 325 max 3343 us | decision max 381 us
+  arrival times from io-sock: 600 of 600 packets; longest socket-buffer wait 360 us
+  arrival times from io-sock: 600 of 600 packets; longest socket-buffer wait 360 us
+final: 600 decisions | latency p50 205 us, p99 343 us, p99.9 440 us, max 440 us, mean 209 us | misses 0 (deadline 10000 us)
+  arrival times from io-sock: 600 of 600 packets; longest socket-buffer wait 360 us
+== CPU load: real-time priorities OFF (canalguardd -N) ==
+cg-hog: 2 busy threads at SCHED_FIFO 15 for 31 s (io-sock at 21)
+cg-hog: stopped after 31 s
+FAIL flood      node 23: sent 600 (corrupted 0), replies 0, timeouts 600, bad 0, wrong-ack 0, answered-corrupt 0 | levels - | rtt avg 0 max 0 us | decision max 0 us
+  arrival times from io-sock: 0 of 0 packets; longest socket-buffer wait 0 us
+final: 2 decisions | latency p50 30007771 us, p99 30007771 us, p99.9 30007771 us, max 30007771 us, mean 29982646 us | misses 2 (deadline 10000 us)
+  arrival times from io-sock: 2 of 2 packets; longest socket-buffer wait 30007292 us
+== summary ==
+PASS baseline: 600 of 600 replies within 40 ms, 0 deadline misses
+PASS CPU load, real-time priorities: 600 of 600 replies within 40 ms, 0 deadline misses
+PASS CPU load, priorities OFF: the gateway stalled as expected (600 of 600 replies late or missing, 2 deadline misses)
+STRESS: ALL PASSED
