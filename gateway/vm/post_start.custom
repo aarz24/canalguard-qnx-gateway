@@ -1,0 +1,14 @@
+# local/snippets/post_start.custom for the CanalGuard VM (copied there by build-vm.ps1 from
+# gateway/vm/post_start.custom). Runs at the end of system startup, as root.
+#
+# Starts the gateway and the restart loop of the cloud uploader once they have been deployed
+# to /data/canalguard (gateway/scripts/deploy.ps1). Logs: /tmp/gw.log and /tmp/cloud.log.
+# Keep this file free of apostrophes and C comment markers: mkqnximage runs it through cpp.
+if [ -x /data/canalguard/canalguardd ]; then
+    echo "---> Starting CanalGuard gateway"
+    sh /data/canalguard/gw-bg.sh start
+    if [ -f /data/canalguard/cloud.conf ]; then
+        echo "---> Starting CanalGuard cloud uploader"
+        sh /data/canalguard/cloud-bg.sh start
+    fi
+fi

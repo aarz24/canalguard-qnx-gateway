@@ -13,8 +13,7 @@ build/
 third_party/
 
 # mkqnximage working folders (VM disk images)
-vm/
-
+/vm/
 # PlatformIO and editors
 .pio/
 .vscode/
