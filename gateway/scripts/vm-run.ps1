@@ -3,6 +3,9 @@
 #
 #   .\gateway\scripts\vm-run.ps1 -Script 'pidin info; ifconfig'
 #   .\gateway\scripts\vm-run.ps1 -File gateway\test\e2e.sh
+#
+# To leave a program running on the VM, detach all three standard streams, or ssh keeps
+# the session open waiting for it:  nohup ./canalguardd > /tmp/gw.log 2>&1 < /dev/null &
 param([string]$Script, [string]$File, [string[]]$Arguments = @())
 # Native tools (VBoxManage, ssh) print progress on stderr; in Windows PowerShell 5.1
 # 'Stop' would turn that into a fatal error, so failures are checked via exit codes.
