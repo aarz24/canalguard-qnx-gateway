@@ -261,14 +261,23 @@ bool gatewayAlive() {
 }
 
 /**
+ * Drop everything queued on the UDP socket, e.g. late replies to earlier packets.
+ * Arduino-ESP32 2.0.x: parsePacket() returns 0 while the previous datagram still
+ * has unread bytes, and flush() discards them, so flush() must come first.
+ */
+void drainUdp() {
+  udp.flush();
+  while (udp.parsePacket() > 0) udp.flush();
+}
+
+/**
  * Send this cycle's telemetry and wait up to GATEWAY_REPLY_TIMEOUT ms for the
  * matching command. Returns true and sets gatewayLevel on a valid reply.
  */
 bool exchangeWithGateway() {
   if (!wifiOK || !gatewayIPValid) return false;
 
-  // Drop late replies to earlier packets.
-  while (udp.parsePacket() > 0) udp.flush();
+  drainUdp();   // late replies to earlier packets
 
   cg_telemetry_t t;
   memset(&t, 0, sizeof t);
@@ -298,10 +307,14 @@ bool exchangeWithGateway() {
   while (millis() - t0 < GATEWAY_REPLY_TIMEOUT) {
     int len = udp.parsePacket();
     if (len <= 0) { delay(1); continue; }
-    uint8_t buf[64];
+    uint8_t buf[sizeof(cg_command_t)];
     int n = udp.read(buf, sizeof buf);
+    udp.flush();   // discard the rest of an oversized datagram (see drainUdp)
     cg_command_t c;
-    if (n < 0 || cg_command_check(buf, (size_t)n, &c) != CG_OK) { gwBad++; continue; }
+    if (len != (int)sizeof buf || n != (int)sizeof buf || cg_command_check(buf, sizeof buf, &c) != CG_OK) {
+      gwBad++;
+      continue;
+    }
     if (c.ack_seq != t.seq || c.node_id != NODE_ID) continue;   // late reply to an older packet
 
     unsigned long rtt = millis() - t0;
