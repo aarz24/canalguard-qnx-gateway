@@ -107,6 +107,30 @@ class GatewayStatus {
     return 'Naik $rise cm/menit · MERAH dalam ±$mins menit';
   }
 
+  // ── AI advises, QNX decides ─────────────────────────────────
+  static const _aiRisks = ['RENDAH', 'SEDANG', 'TINGGI', 'KRITIS'];
+
+  /// Lowest Gemini flood risk that agrees with this decision: the AI may warn
+  /// more than the gateway, never less.
+  String get minimumAiRisk => switch (level) {
+        'MERAH' => 'TINGGI',
+        'KUNING' => 'SEDANG',
+        _ => 'RENDAH',
+      };
+
+  /// [risk] raised to [minimumAiRisk] when it is lower; other values unchanged.
+  String raiseAiRisk(String risk) {
+    final have = _aiRisks.indexOf(risk);
+    if (have < 0 || have >= _aiRisks.indexOf(minimumAiRisk)) return risk;
+    return minimumAiRisk;
+  }
+
+  /// The decision as prompt lines for Gemini (Indonesian, like the rest of the prompt).
+  String get aiContext => '- Level peringatan: $level (diputuskan dari $sourceLabel)\n'
+      '- ${forecastLabel ?? 'Tidak ada kenaikan air yang jelas'}\n'
+      '- Latensi keputusan p99 ${formatUs(latencyP99Us)}; $deadlineMisses dari $decisions '
+      'keputusan melewati tenggat ${deadlineUs ~/ 1000} ms\n';
+
   /// Microseconds as "350 µs" below 1 ms, else as "1,34 ms".
   static String formatUs(int us) {
     if (us < 1000) return '$us µs';

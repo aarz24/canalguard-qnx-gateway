@@ -38,6 +38,7 @@ Current timing results are in [TIMING.md](TIMING.md); raw output in [results/](r
 | Target | VirtualBox 7.2.22 VM built by `mkqnximage --type=vbox --arch=x86_64 --cpu=2 --ram=1G` (see `gateway/scripts/build-vm.ps1`), VT-x with nested paging |
 | Host | Windows 10, Intel Core i7-8665U (4 cores / 8 threads), 16 GB RAM, High performance power plan |
 | Network | `vtnet0`: VirtualBox host-only, DHCP from VirtualBox (SSH from the PC). `vtnet1`: bridged to the PC's WiFi, DHCP from the home router (reachable by the ESP32, and the route to the internet). Both virtio-net, driven by `io-sock -d vtnet_pci`. |
+| Image | One user, root, SSH key login only (no test users). `gateway/vm/post_start.custom` starts `canalguardd` and the `cg-cloud` restart loop at boot once they are deployed to `/data/canalguard`. |
 
 ## Priorities
 

@@ -6,6 +6,9 @@
 #   .\gateway\scripts\build-vm.ps1 -Stop      # power the VM off
 #
 # -Start and -Run wait until the VM answers on SSH, then write vm\ssh_config.
+# After -Run, deploy again (gateway\scripts\deploy.ps1): the image then starts canalguardd and
+# the cg-cloud loop at every boot. The image has a single user, root, reachable only with the
+# SSH key below.
 #
 # Network: NIC 1 is VirtualBox host-only (SSH from this PC, address from VirtualBox DHCP).
 # NIC 2 is bridged to the WiFi adapter so the ESP32 on the same WiFi can reach the gateway.
@@ -52,10 +55,21 @@ function Build-Image {
     $pub = (Join-Path $env:USERPROFILE '.ssh\canalguard_qnx_ed25519.pub') -replace '\\', '/'
     if (-not (Test-Path -LiteralPath $pub)) { throw "SSH public key not found: $pub" }
     New-Item -ItemType Directory -Path $vmDir -Force | Out-Null
+    # Boot-time start of canalguardd and the cg-cloud loop (see gateway\vm\post_start.custom).
+    $snipDir = Join-Path $vmDir 'local\snippets'
+    New-Item -ItemType Directory -Path $snipDir -Force | Out-Null
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\vm\post_start.custom') -Destination (Join-Path $snipDir 'post_start.custom') -Force
+    # Only root, logging in with the SSH key: no test users with default passwords. Root gets a
+    # random password nobody knows, so the VM console can't be logged into either.
+    $chars = [char[]]'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    $bytes = New-Object byte[] 24
+    $rng.GetBytes($bytes)
+    $rootPw = -join ($bytes | ForEach-Object { $chars[$_ % $chars.Length] })
     Push-Location $vmDir
     try {
         $opts = @('--type=vbox', '--arch=x86_64', "--hostname=$VmName", '--cpu=2', '--ram=1G',
-                  "--ssh-ident=$pub", '--tz=WIB-7', '--noprompt', '--build')
+                  "--ssh-ident=$pub", "--users=root/$rootPw", '--tz=WIB-7', '--noprompt', '--build')
         & cmd /c ("mkqnximage.bat " + ($opts -join ' '))
         if ($LASTEXITCODE -ne 0) { throw "mkqnximage failed with exit code $LASTEXITCODE" }
     } finally {

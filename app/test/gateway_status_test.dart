@@ -103,6 +103,28 @@ void main() {
     expect(GatewayStatus.fromMap({'level': 'HIJAU'})!.isLive(at), isFalse);
   });
 
+  test('AI risk is never below the gateway decision', () {
+    final hijau = GatewayStatus.fromMap(upload(level: 'HIJAU'))!;
+    final kuning = GatewayStatus.fromMap(upload(level: 'KUNING'))!;
+    final merah = GatewayStatus.fromMap(upload(level: 'MERAH'))!;
+    expect(hijau.raiseAiRisk('RENDAH'), 'RENDAH');
+    expect(kuning.raiseAiRisk('RENDAH'), 'SEDANG');
+    expect(kuning.raiseAiRisk('TINGGI'), 'TINGGI');
+    expect(merah.raiseAiRisk('RENDAH'), 'TINGGI');
+    expect(merah.raiseAiRisk('SEDANG'), 'TINGGI');
+    expect(merah.raiseAiRisk('KRITIS'), 'KRITIS');
+    expect(merah.raiseAiRisk('COOLDOWN'), 'COOLDOWN');
+    expect(merah.raiseAiRisk('UNKNOWN'), 'UNKNOWN');
+  });
+
+  test('prompt context names the decision, the forecast and the timing', () {
+    final ctx = GatewayStatus.fromMap(upload())!.aiContext;
+    expect(ctx, contains('Level peringatan: KUNING (diputuskan dari prediksi laju kenaikan air)'));
+    expect(ctx, contains('Naik 4,0 cm/menit · MERAH dalam ±9,9 menit'));
+    expect(ctx, contains('Latensi keputusan p99 1,02 ms; 0 dari 209 keputusan melewati tenggat 10 ms'));
+    expect(GatewayStatus.fromMap(upload(eta: null))!.aiContext, contains('Tidak ada kenaikan air yang jelas'));
+  });
+
   test('source labels and latency formatting', () {
     expect(GatewayStatus.fromMap(upload(source: 'threshold'))!.sourceLabel, 'ambang batas jarak air');
     expect(GatewayStatus.fromMap(upload(source: 'predictive'))!.sourceLabel, 'prediksi laju kenaikan air');
