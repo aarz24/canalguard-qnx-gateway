@@ -50,8 +50,10 @@
 #include <unistd.h>
 
 #include "canalguard_proto.h"
+#include "cg_status.h"
 #include "gateway_core.h"
 #include "latency.h"
+#include "resmgr.h"
 #include "spsc_ring.h"
 
 #define MAX_NODES           8
@@ -130,6 +132,7 @@ static int        g_fd = -1, g_chid = -1, g_coid = -1;
 static uint64_t   g_cps; /* ClockCycles() per second */
 static uint32_t   g_deadline_us = DEFAULT_DEADLINE_US;
 static int        g_no_rt, g_verbose;
+static uint64_t   g_start_ms;
 
 static uint64_t mono_ms(void)
 {
@@ -447,6 +450,70 @@ static uint64_t bad_packets(void)
     return sum;
 }
 
+/* ---- /dev/canalguard hooks (called from the cg-resmgr thread at the client's priority) ---- */
+
+static void gw_snapshot(cg_status_t *out)
+{
+    memset(out, 0, sizeof *out);
+    uint64_t now = mono_ms();
+    pthread_mutex_lock(&S.lock);
+    out->version = CG_STATUS_VERSION;
+    out->uptime_s = (uint32_t)((now - g_start_ms) / 1000u);
+    out->deadline_us = g_deadline_us;
+    out->decisions = S.total.count;
+    out->misses = S.total.misses;
+    out->lat_p50_us = cg_lat_percentile(&S.total, 500);
+    out->lat_p99_us = cg_lat_percentile(&S.total, 990);
+    out->lat_max_us = S.total.max_us;
+    out->lat_mean_us = cg_lat_mean(&S.total);
+    out->packets = S.st.packets;
+    out->stale = S.st.stale;
+    out->replies = S.st.replies;
+    out->send_errors = S.st.send_errors;
+    int n = S.node_count < CG_STATUS_MAX_NODES ? S.node_count : CG_STATUS_MAX_NODES;
+    out->node_count = (uint32_t)n;
+    for (int i = 0; i < n; i++) {
+        const cg_node_t *src = &S.node[i];
+        cg_node_status_t *d = &out->node[i];
+        d->node_id = src->node_id;
+        d->online = (uint8_t)src->online;
+        d->level = src->level;
+        d->source = src->source;
+        d->node_level = src->last.node_level;
+        d->node_mode = src->last.mode;
+        d->flags = src->last.flags;
+        d->seq = src->last.seq;
+        d->age_ms = (uint32_t)(now >= src->last_rx_ms ? now - src->last_rx_ms : 0);
+        d->last_rtt_ms = src->last.last_rtt_ms;
+        d->distance_cm = src->last.distance_cm;
+        d->rise_cm_min = src->rise_cm_min;
+        d->eta_merah_s = src->eta_merah_s;
+        d->temp_c = src->last.temp_c;
+        d->hum_pct = src->last.hum_pct;
+        d->wind_ms = src->last.wind_ms;
+        d->light_lux = src->last.light_lux;
+        d->rain_mm = src->last.rain_mm;
+        d->battery_v = src->last.battery_v;
+    }
+    pthread_mutex_unlock(&S.lock);
+    out->rejected = bad_packets();
+}
+
+static void gw_reset_stats(void)
+{
+    pthread_mutex_lock(&S.lock);
+    memset(&S.st, 0, sizeof S.st);
+    cg_lat_init(&S.total, g_deadline_us);
+    cg_lat_init(&S.window, g_deadline_us);
+    pthread_mutex_unlock(&S.lock);
+    for (int i = 0; i <= CG_ERR_RANGE; i++)
+        atomic_store(&g_bad[i], 0);
+    atomic_store(&g_rx_overflow, 0);
+    atomic_store(&g_pulse_errors, 0);
+    atomic_store(&g_recv_errors, 0);
+    atomic_store(&g_ev_dropped, 0);
+}
+
 static void print_latency(const char *label, const cg_lat_t *l)
 {
     printf("%s: %" PRIu64 " decisions | latency p50 %u us, p99 %u us, p99.9 %u us, max %u us, mean %u us"
@@ -543,19 +610,22 @@ static pthread_t start_thread(void *(*fn)(void *), int prio, const char *name)
 int main(int argc, char **argv)
 {
     int port = (int)CG_PORT_GATEWAY;
+    const char *rm_dir = "/dev/canalguard";
     int opt;
-    while ((opt = getopt(argc, argv, "p:d:Nv")) != -1) {
+    while ((opt = getopt(argc, argv, "p:d:r:Nv")) != -1) {
         switch (opt) {
         case 'p': port = atoi(optarg); break;
         case 'd': g_deadline_us = (uint32_t)strtoul(optarg, NULL, 10); break;
+        case 'r': rm_dir = optarg; break;
         case 'N': g_no_rt = 1; break;
         case 'v': g_verbose = 1; break;
         default:
-            fprintf(stderr, "usage: %s [-p port] [-d deadline_us] [-N] [-v]\n", argv[0]);
+            fprintf(stderr, "usage: %s [-p port] [-d deadline_us] [-r dir] [-N] [-v]\n", argv[0]);
             return 2;
         }
     }
     setvbuf(stdout, NULL, _IOLBF, 0);
+    g_start_ms = mono_ms();
 
     /* Only main handles SIGINT and SIGTERM (sigwait); the threads inherit this mask. */
     sigset_t sigs;
@@ -663,6 +733,12 @@ int main(int argc, char **argv)
            g_cps, ms_clock, ms_cycles);
     printf("  latency measured from: %s\n", arrival_ts ? "io-sock packet arrival (SO_TIMESTAMP, SO_TS_MONOTONIC)"
                                                        : "recvmsg() return (arrival timestamps unavailable)");
+
+    const cg_resmgr_hooks_t rm_hooks = { gw_snapshot, gw_reset_stats };
+    if (cg_resmgr_start(rm_dir, &rm_hooks) == 0)
+        printf("  %s: status (JSON, devctl), stats, ctl - served by the cg-resmgr thread\n", rm_dir);
+    else
+        printf("  %s: resource manager NOT started (%s)\n", rm_dir, strerror(errno));
 
     int sig = 0;
     sigwait(&sigs, &sig);

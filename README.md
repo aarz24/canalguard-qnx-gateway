@@ -30,8 +30,10 @@ can't delay an alarm.
 
 | File | QNX-specific APIs |
 |---|---|
-| `gateway/src/canalguardd.c` | `ChannelCreate(_NTO_CHF_FIXED_PRIORITY \| _NTO_CHF_PRIVATE)`, `ConnectAttach(..., _NTO_SIDE_CHANNEL, ...)`, `MsgSendPulse()`, `MsgReceivePulse()`, `timer_create()` with `SIGEV_PULSE_INIT`, `ClockCycles()` with `SYSPAGE_ENTRY(qtime)->cycles_per_sec`, `SchedGet()` (`sched_curpriority`), `SCHED_FIFO` thread priorities, `PTHREAD_PRIO_INHERIT` mutex, `mlockall()`, `pthread_setname_np()` |
-| `gateway/test/rt_check.sh`, `gateway/test/e2e.sh` | `pidin` priority checks, run on the QNX target |
+| `gateway/src/canalguardd.c` | `ChannelCreate(_NTO_CHF_FIXED_PRIORITY \| _NTO_CHF_PRIVATE)`, `ConnectAttach(..., _NTO_SIDE_CHANNEL, ...)`, `MsgSendPulse()`, `MsgReceivePulse()`, `timer_create()` with `SIGEV_PULSE_INIT`, `ClockCycles()` with `SYSPAGE_ENTRY(qtime)->cycles_per_sec`, `SchedGet()` (`sched_curpriority`), `SCHED_FIFO` thread priorities, `PTHREAD_PRIO_INHERIT` mutex, `mlockall()`, `pthread_setname_np()`, `SO_TIMESTAMP` with `SO_TS_CLOCK = SO_TS_MONOTONIC` (io-sock arrival times) |
+| `gateway/src/resmgr.c` | Resource manager for `/dev/canalguard`: `dispatch_create()`, `resmgr_attach()`, `iofunc_*` defaults with a custom OCB (`iofunc_funcs_t`), `io_read`/`io_write`/`io_devctl` handlers, `resmgr_msgread()`, `_RESMGR_PTR()`, `__DIOF()` devctl command |
+| `gateway/src/cg_hog.c` | `ThreadCtl(_NTO_TCTL_RUNMASK)` to pin load threads to CPUs, `_syspage_ptr->num_cpu` |
+| `gateway/test/*.sh` | Run on the target: `pidin` priority checks, `on -p 30f` / `on -p 10r` priorities, `/dev/canalguard` reads and writes |
 | `gateway/scripts/build-vm.ps1` | `mkqnximage --type=vbox` target image |
 
 ## Build and run (Windows host)

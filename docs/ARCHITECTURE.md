@@ -99,6 +99,26 @@ command 43 to 116 us, gateway-measured `recvfrom()` to `sendto()` 350 to 500 us,
 seen by the node 8 to 40 ms (over WiFi). The node runs in `mode GATEWAY` and drives the 3-color
 display through ESP-NOW.
 
+## `/dev/canalguard` resource manager (`gateway/src/resmgr.c`)
+
+`canalguardd` registers three files in the QNX pathname space with `resmgr_attach()`:
+
+| File | Read | Write | `devctl()` |
+|---|---|---|---|
+| `/dev/canalguard/status` | JSON snapshot (levels, forecast, sensor values, latency) | no | `DCMD_CANALGUARD_STATUS` returns the same snapshot as a `cg_status_t` (used by `cg-cloud`) |
+| `/dev/canalguard/stats` | the same as plain text | no | no |
+| `/dev/canalguard/ctl` | no | `reset` clears counters and latency histograms | no |
+
+- Every request is a QNX message handled by the `cg-resmgr` thread. Its channel keeps QNX's
+  default priority inheritance, so a request runs at the priority of the client that sent it:
+  a priority-10 `cat` is served at 10 and can't take CPU time from the priority-50 alert thread.
+- Each open file gets its own snapshot, taken at the first read, so a reader sees consistent data.
+- The snapshot takes the shared mutex for a few microseconds; it is a `PTHREAD_PRIO_INHERIT`
+  mutex, so if the alert thread needs it meanwhile, the reader is raised to 50 until it lets go.
+- `gateway/test/resmgr_check.sh` (on the target): the files and ctl commands, then two shell loops
+  reading the status file at priority 10 (7895 reads in 30 s) while a node sends 600 packets at
+  20 Hz: 600 replies on time, gateway latency max 375 us, 0 misses.
+
 ## Rise-rate forecast and early KUNING (`gateway/src/forecast.c`, `gateway/src/gateway_core.c`)
 
 - Each node keeps at most one distance sample per second from the last 90 s of node time. A
