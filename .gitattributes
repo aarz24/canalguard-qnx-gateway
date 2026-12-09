@@ -1,0 +1,6 @@
+# Sources and scripts run on QNX, so keep Unix line endings everywhere.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.png binary
+*.jpg binary
