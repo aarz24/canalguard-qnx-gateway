@@ -1,0 +1,610 @@
+/*
+  ══════════════════════════════════════════════════════════════════════
+  CanalGuard Monitor — Sensor Node v2 (ESP32, PlatformIO)
+  Talks to the CanalGuard QNX 8.0 gateway over UDP.
+  ══════════════════════════════════════════════════════════════════════
+
+  Hardware (unchanged from v1):
+    - ESP32 DevKit v1
+    - RS485 Modbus Ambient Light Sensor (Addr 0x01, Reg 0x0002-0x0003)
+    - RS485 Modbus Wind Speed Sensor   (Addr 0x02, Reg 0x0000)
+    - MAX485 TTL-to-RS485 Transceiver  (DE/RE tied → GPIO 27)
+    - DHT22 Temperature & Humidity     (GPIO 13)
+    - Rain Gauge (tipping bucket)      (GPIO 14, interrupt on FALLING)
+    - JSN-SR04T Ultrasonic Distance    (Trig GPIO 5, Echo GPIO 18)
+    - ADS1115 ADC for Battery Voltage  (I2C, Channel A0, voltage divider)
+
+  What's new in v2 (each 3 s sensor cycle):
+    1. Compute the node's own alert level (same thresholds as v1). This is
+       the safety floor: the display never shows less than this.
+    2. Send a cg_telemetry_t packet (proto/canalguard_proto.h) to the QNX
+       gateway on UDP port 5005.
+    3. Wait up to 300 ms for the gateway's cg_command_t reply.
+    4. Show the higher of the gateway's level and the node's own level on
+       the 3-color display, through the same ESP-NOW AlertPacket as v1
+       (the actuator firmware is unchanged).
+    If the gateway hasn't answered for 10 s the node reports FALLBACK mode
+    and uses only its own level, exactly like v1.
+
+  Firebase uploads still happen here in v2. (Moving them to the gateway's
+  cloud process comes next.)
+  ══════════════════════════════════════════════════════════════════════
+*/
+
+#include <Arduino.h>
+#include <ModbusMaster.h>
+#include <WiFi.h>
+#include <WiFiUdp.h>
+#include <HTTPClient.h>
+#include <WiFiClientSecure.h>
+#include "DHT.h"
+#include <Adafruit_ADS1X15.h>
+#include <esp_now.h>
+#include <esp_wifi.h>
+
+#include "canalguard_proto.h"
+#include "secrets.h"
+
+// ═══════════════════════════════════════════════════════════════════
+//  PIN DEFINITIONS
+// ═══════════════════════════════════════════════════════════════════
+#define RS485_RX   16
+#define RS485_TX   17
+#define RS485_RTS  27
+#define DHTPIN     13
+#define RAIN_PIN   14
+#define TRIG_PIN   5
+#define ECHO_PIN   18
+
+// ═══════════════════════════════════════════════════════════════════
+//  SENSOR CONFIGURATIONS
+// ═══════════════════════════════════════════════════════════════════
+#define LIGHT_SENSOR_ADDR  0x01
+#define WIND_SENSOR_ADDR   0x02
+#define LIGHT_REG_START    0x0002
+#define BAUD_RATE          9600
+#define DHTTYPE            DHT22
+
+// ═══════════════════════════════════════════════════════════════════
+//  TIMING
+// ═══════════════════════════════════════════════════════════════════
+const unsigned long SENSOR_READ_INTERVAL    = 3000;
+const unsigned long LIVE_UPLOAD_INTERVAL    = 3000;
+const unsigned long HISTORY_UPLOAD_INTERVAL = 60000;
+const unsigned long WIFI_RETRY_INTERVAL     = 30000;
+const unsigned long ULTRASONIC_TIMEOUT_US   = 35000;
+const unsigned long GATEWAY_REPLY_TIMEOUT   = 300;    // ms to wait for the command
+const unsigned long GATEWAY_SILENCE_MS      = 10000;  // no reply this long → FALLBACK
+
+// ═══════════════════════════════════════════════════════════════════
+//  INSTANCES
+// ═══════════════════════════════════════════════════════════════════
+ModbusMaster     node;
+DHT              dht(DHTPIN, DHTTYPE);
+WiFiClientSecure wifiClient;
+Adafruit_ADS1115 ads;
+WiFiUDP          udp;
+IPAddress        gatewayIP;
+bool             gatewayIPValid = false;
+
+// ═══════════════════════════════════════════════════════════════════
+//  RAIN GAUGE
+// ═══════════════════════════════════════════════════════════════════
+static const float   MM_PER_TIP       = 0.70f;
+static volatile long tipCount         = 0;
+static volatile float totalRainMM     = 0.0f;
+static volatile unsigned long lastTipMs = 0;
+static const unsigned long TIP_DEBOUNCE_MS = 200;
+
+// ═══════════════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════════════
+static unsigned long lastSensorReadMs    = 0;
+static unsigned long lastLiveUploadMs    = 0;
+static unsigned long lastHistoryUploadMs = 0;
+static unsigned long lastWiFiRetryMs     = 0;
+static bool          firstHistoryDone    = false;
+
+static float lastGoodTemp = 27.0f, lastGoodHum = 70.0f, lastGoodLux = 0.0f;
+static float lastGoodWind = 0.0f, lastGoodDistance = 120.0f, lastGoodBattery = 12.6f;
+
+static float curTemp = 27.0f, curHum = 70.0f, curLux = 0.0f, curWind = 0.0f;
+static float curRainMM = 0.0f, curDistance = 120.0f, curBattery = 12.6f;
+
+static bool dhtOK = false, lightOK = false, windOK = false;
+static bool ultrasonicOK = false, adsOK = false, wifiOK = false;
+
+// ═══════════════════════════════════════════════════════════════════
+//  ALERT LEVELS
+// ═══════════════════════════════════════════════════════════════════
+#define CANALGUARD_MAGIC    0x50464C44UL   // ESP-NOW packet to the actuator (unchanged)
+#define ALERT_RED_CM        30.0f
+#define ALERT_YELLOW_CM     50.0f
+#define ALERT_HYSTERESIS_CM 3.0f
+#define SENSOR_HEIGHT_CM    100.0f
+
+uint8_t actuatorMAC[] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+
+typedef struct __attribute__((packed)) {
+  uint32_t magic;
+  uint8_t  alertLevel;
+  float    distanceCm;
+  float    waterLevelCm;
+  uint32_t seq;
+} AlertPacket;
+
+static bool     espNowOK      = false;
+static uint32_t espNowSeq     = 0;
+static uint8_t  ownLevel      = CG_LEVEL_HIJAU;  // from this node's thresholds
+static uint8_t  shownLevel    = CG_LEVEL_HIJAU;  // what the display shows
+
+// Gateway link
+static uint32_t      telemetrySeq    = 0;
+static uint16_t      lastRttMs       = CG_RTT_NONE;
+static unsigned long lastGatewayOkMs = 0;
+static bool          gatewayEverOk   = false;
+static uint8_t       gatewayLevel    = CG_LEVEL_HIJAU;
+static uint8_t       gatewaySource   = CG_SRC_THRESHOLD;
+static uint32_t      gwReplies = 0, gwTimeouts = 0, gwBad = 0;
+
+static const char* LEVEL_NAMES[] = {"HIJAU", "KUNING", "MERAH"};
+static const char* SOURCE_NAMES[] = {"threshold", "predictive", "sensor-lost"};
+
+// ═══════════════════════════════════════════════════════════════════
+//  RS485 / RAIN ISR / MODBUS HELPERS (unchanged from v1)
+// ═══════════════════════════════════════════════════════════════════
+void preTransmission() {
+  digitalWrite(RS485_RTS, HIGH);
+  delayMicroseconds(80);
+}
+
+void postTransmission() {
+  Serial2.flush();
+  delayMicroseconds(200);
+  digitalWrite(RS485_RTS, LOW);
+}
+
+void IRAM_ATTR onRainTip() {
+  unsigned long now = millis();
+  if (now - lastTipMs > TIP_DEBOUNCE_MS) {
+    tipCount++;
+    totalRainMM += MM_PER_TIP;
+    lastTipMs = now;
+  }
+}
+
+String modbusErrorStr(uint8_t err) {
+  switch (err) {
+    case 0x00: return "Success";
+    case 0x01: return "Illegal Function (check register type)";
+    case 0x02: return "Illegal Data Address (check register map)";
+    case 0x03: return "Illegal Data Value";
+    case 0x04: return "Slave Device Failure";
+    case 0xE0: return "Invalid Slave ID";
+    case 0xE1: return "Invalid Function";
+    case 0xE2: return "Timeout / No Response (check wiring, address, power)";
+    case 0xE3: return "Invalid CRC (address collision, bad ground, noise)";
+    default:   return "Unknown 0x" + String(err, HEX);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  WIFI / UDP / ESP-NOW
+// ═══════════════════════════════════════════════════════════════════
+void connectWiFi() {
+  if (WiFi.status() == WL_CONNECTED) { wifiOK = true; return; }
+
+  Serial.print("[WiFi] Connecting");
+  WiFi.disconnect(true);
+  WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
+  WiFi.begin(WIFI_SSID, WIFI_PASS);
+
+  int attempts = 0;
+  while (WiFi.status() != WL_CONNECTED && attempts < 25) {
+    delay(400);
+    Serial.print(".");
+    attempts++;
+  }
+
+  if (WiFi.status() == WL_CONNECTED) {
+    wifiOK = true;
+    WiFi.setSleep(false);   // modem sleep adds up to ~100 ms to UDP round trips
+    Serial.printf("\n[WiFi] Connected! IP: %s | RSSI: %d dBm | Channel: %d\n",
+                  WiFi.localIP().toString().c_str(), WiFi.RSSI(), WiFi.channel());
+  } else {
+    wifiOK = false;
+    Serial.println("\n[WiFi] Connection timed out. Operating in offline mode.");
+  }
+}
+
+void startUdp() {
+  udp.stop();
+  if (udp.begin(CG_PORT_NODE)) {
+    Serial.printf("[GATEWAY] UDP port %u open, gateway %s:%u, node id %u\n",
+                  CG_PORT_NODE, GATEWAY_HOST, CG_PORT_GATEWAY, NODE_ID);
+  } else {
+    Serial.println("[GATEWAY] UDP begin FAILED");
+  }
+}
+
+void initESPNow() {
+  esp_now_deinit();
+  if (esp_now_init() != ESP_OK) { espNowOK = false; Serial.println("[ESP-NOW] Init FAILED"); return; }
+
+  esp_now_peer_info_t peer = {};
+  memcpy(peer.peer_addr, actuatorMAC, 6);
+  peer.channel = 0;
+  peer.ifidx   = WIFI_IF_STA;
+  peer.encrypt = false;
+  if (esp_now_add_peer(&peer) != ESP_OK) { espNowOK = false; Serial.println("[ESP-NOW] Add peer FAILED"); return; }
+
+  espNowOK = true;
+  uint8_t ch; wifi_second_chan_t sc;
+  esp_wifi_get_channel(&ch, &sc);
+  Serial.printf("[ESP-NOW] Ready (broadcast) on channel %d | MAC: %s\n", ch, WiFi.macAddress().c_str());
+}
+
+/** Same rule as v1: escalate immediately, step down only past the hysteresis margin. */
+uint8_t computeAlertLevel(uint8_t current, float d) {
+  if (d <= 0) return current;
+  uint8_t up   = (d <= ALERT_RED_CM) ? 2 : (d <= ALERT_YELLOW_CM) ? 1 : 0;
+  uint8_t down = (d <= ALERT_RED_CM + ALERT_HYSTERESIS_CM) ? 2 :
+                 (d <= ALERT_YELLOW_CM + ALERT_HYSTERESIS_CM) ? 1 : 0;
+  if (up > current)   return up;
+  if (down < current) return down;
+  return current;
+}
+
+bool gatewayAlive() {
+  return gatewayEverOk && (millis() - lastGatewayOkMs < GATEWAY_SILENCE_MS);
+}
+
+/**
+ * Send this cycle's telemetry and wait up to GATEWAY_REPLY_TIMEOUT ms for the
+ * matching command. Returns true and sets gatewayLevel on a valid reply.
+ */
+bool exchangeWithGateway() {
+  if (!wifiOK || !gatewayIPValid) return false;
+
+  // Drop late replies to earlier packets.
+  while (udp.parsePacket() > 0) udp.flush();
+
+  cg_telemetry_t t;
+  memset(&t, 0, sizeof t);
+  t.node_id     = NODE_ID;
+  t.flags       = (dhtOK ? CG_FLAG_DHT_OK : 0) | (ultrasonicOK ? CG_FLAG_ULTRASONIC_OK : 0) |
+                  (lightOK ? CG_FLAG_LIGHT_OK : 0) | (windOK ? CG_FLAG_WIND_OK : 0) |
+                  (adsOK ? CG_FLAG_ADS_OK : 0);
+  t.seq         = ++telemetrySeq;
+  t.uptime_ms   = millis();
+  t.distance_cm = curDistance;
+  t.temp_c      = curTemp;
+  t.hum_pct     = curHum;
+  t.wind_ms     = curWind;
+  t.light_lux   = curLux;
+  t.rain_mm     = curRainMM;
+  t.battery_v   = curBattery;
+  t.node_level  = ownLevel;
+  t.mode        = gatewayAlive() ? CG_MODE_GATEWAY : CG_MODE_FALLBACK;
+  t.last_rtt_ms = lastRttMs;
+  cg_telemetry_seal(&t);
+
+  unsigned long t0 = millis();
+  udp.beginPacket(gatewayIP, CG_PORT_GATEWAY);
+  udp.write((const uint8_t*)&t, sizeof t);
+  if (!udp.endPacket()) { gwTimeouts++; return false; }
+
+  while (millis() - t0 < GATEWAY_REPLY_TIMEOUT) {
+    int len = udp.parsePacket();
+    if (len <= 0) { delay(1); continue; }
+    uint8_t buf[64];
+    int n = udp.read(buf, sizeof buf);
+    cg_command_t c;
+    if (n < 0 || cg_command_check(buf, (size_t)n, &c) != CG_OK) { gwBad++; continue; }
+    if (c.ack_seq != t.seq || c.node_id != NODE_ID) continue;   // late reply to an older packet
+
+    unsigned long rtt = millis() - t0;
+    lastRttMs       = rtt > 0xFFFE ? 0xFFFE : (uint16_t)rtt;
+    gatewayLevel    = c.level;
+    gatewaySource   = c.source;
+    lastGatewayOkMs = millis();
+    gatewayEverOk   = true;
+    gwReplies++;
+    Serial.printf("[GATEWAY]    #%lu -> %s (%s) | decided in %lu us | round trip %lu ms\n",
+                  (unsigned long)t.seq, LEVEL_NAMES[c.level], SOURCE_NAMES[c.source],
+                  (unsigned long)c.decision_us, rtt);
+    return true;
+  }
+  gwTimeouts++;
+  lastRttMs = CG_RTT_NONE;
+  Serial.printf("[GATEWAY]    #%lu no reply within %lu ms (replies %lu, timeouts %lu, bad %lu)\n",
+                (unsigned long)t.seq, GATEWAY_REPLY_TIMEOUT, (unsigned long)gwReplies,
+                (unsigned long)gwTimeouts, (unsigned long)gwBad);
+  return false;
+}
+
+void sendAlertToActuator() {
+  if (!espNowOK) return;
+
+  AlertPacket p;
+  p.magic        = CANALGUARD_MAGIC;
+  p.alertLevel   = shownLevel;
+  p.distanceCm   = curDistance;
+  p.waterLevelCm = (curDistance > 0) ? constrain(SENSOR_HEIGHT_CM - curDistance, 0.0f, SENSOR_HEIGHT_CM) : 0.0f;
+  p.seq          = ++espNowSeq;
+
+  esp_err_t r = esp_now_send(actuatorMAC, (uint8_t*)&p, sizeof(p));
+  Serial.printf("[ESP-NOW]    Sent #%lu level=%d (%s) dist=%.1f cm %s\n",
+                (unsigned long)p.seq, p.alertLevel, LEVEL_NAMES[p.alertLevel], p.distanceCm,
+                r == ESP_OK ? "OK" : "FAILED");
+}
+
+/** One alert cycle: own level, gateway exchange, display. */
+void alertCycle() {
+  ownLevel = computeAlertLevel(ownLevel, curDistance);
+  bool fresh = exchangeWithGateway();
+
+  if (fresh || gatewayAlive()) {
+    // Never show less than the node's own level (safety floor).
+    shownLevel = max(gatewayLevel, ownLevel);
+    Serial.printf("[ALERT]      mode GATEWAY | gateway %s, own %s -> show %s%s\n",
+                  LEVEL_NAMES[gatewayLevel], LEVEL_NAMES[ownLevel], LEVEL_NAMES[shownLevel],
+                  fresh ? "" : " (last gateway reply)");
+  } else {
+    shownLevel = ownLevel;
+    Serial.printf("[ALERT]      mode FALLBACK | own %s -> show %s\n",
+                  LEVEL_NAMES[ownLevel], LEVEL_NAMES[shownLevel]);
+  }
+  sendAlertToActuator();
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  SENSOR READING (unchanged from v1)
+// ═══════════════════════════════════════════════════════════════════
+void readDHT() {
+  float t = dht.readTemperature();
+  float h = dht.readHumidity();
+  if (isnan(t) || isnan(h)) {
+    curTemp = lastGoodTemp;
+    curHum  = lastGoodHum;
+    dhtOK = false;
+    Serial.printf("[DHT22]      Read failed — fallback to: %.1f°C, %.1f%%\n", curTemp, curHum);
+    return;
+  }
+  if (t >= -20.0f && t <= 65.0f) { curTemp = 0.7f * lastGoodTemp + 0.3f * t; lastGoodTemp = curTemp; }
+  if (h >= 0.0f && h <= 100.0f)  { curHum  = 0.7f * lastGoodHum  + 0.3f * h; lastGoodHum  = curHum; }
+  dhtOK = true;
+  Serial.printf("[DHT22]      Temp: %.1f°C | Hum: %.1f%%\n", curTemp, curHum);
+}
+
+void readUltrasonic() {
+  const int NUM_SAMPLES = 5;
+  float samples[NUM_SAMPLES];
+  int validCount = 0;
+  float ambientTemp = (dhtOK && curTemp > -10.0f && curTemp < 60.0f) ? curTemp : 25.0f;
+  float speedOfSound = (331.3f + 0.606f * ambientTemp) / 10000.0f;
+
+  for (int i = 0; i < NUM_SAMPLES; i++) {
+    digitalWrite(TRIG_PIN, LOW);
+    delayMicroseconds(2);
+    digitalWrite(TRIG_PIN, HIGH);
+    delayMicroseconds(10);
+    digitalWrite(TRIG_PIN, LOW);
+    long duration = pulseIn(ECHO_PIN, HIGH, ULTRASONIC_TIMEOUT_US);
+    if (duration > 0) {
+      float dist = (duration * speedOfSound) / 2.0f;
+      if (dist >= 20.0f && dist <= 500.0f) samples[validCount++] = dist;
+    }
+    if (i < NUM_SAMPLES - 1) delay(35);
+  }
+
+  if (validCount > 0) {
+    for (int i = 0; i < validCount - 1; i++)
+      for (int j = i + 1; j < validCount; j++)
+        if (samples[i] > samples[j]) { float tmp = samples[i]; samples[i] = samples[j]; samples[j] = tmp; }
+    float medianDist = samples[validCount / 2];
+    curDistance = (lastGoodDistance > 0) ? 0.65f * lastGoodDistance + 0.35f * medianDist : medianDist;
+    lastGoodDistance = curDistance;
+    ultrasonicOK = true;
+    Serial.printf("[ULTRASONIC]  %.1f cm (Median of %d valid pings | Temp: %.1f°C | v=%.1f m/s)\n",
+                  curDistance, validCount, ambientTemp, speedOfSound * 10000.0f);
+  } else {
+    curDistance = (lastGoodDistance > 0) ? lastGoodDistance : -1.0f;
+    ultrasonicOK = false;
+    Serial.printf("[ULTRASONIC]  No echo in range (using fallback: %.1f cm)\n", curDistance);
+  }
+}
+
+void readLightSensor() {
+  node.begin(LIGHT_SENSOR_ADDR, Serial2);
+  node.preTransmission(preTransmission);
+  node.postTransmission(postTransmission);
+  uint8_t res = node.readHoldingRegisters(LIGHT_REG_START, 2);
+  if (res == node.ku8MBSuccess) {
+    uint32_t rawLux = ((uint32_t)node.getResponseBuffer(0) << 16) | node.getResponseBuffer(1);
+    curLux = 0.7f * lastGoodLux + 0.3f * (rawLux / 1000.0f);
+    lastGoodLux = curLux;
+    lightOK = true;
+    Serial.printf("[LIGHT]      %.1f lux\n", curLux);
+  } else {
+    curLux = lastGoodLux;
+    lightOK = false;
+    Serial.printf("[LIGHT]      ERROR: %s (using: %.1f lux)\n", modbusErrorStr(res).c_str(), curLux);
+  }
+}
+
+void readWindSensor() {
+  node.begin(WIND_SENSOR_ADDR, Serial2);
+  node.preTransmission(preTransmission);
+  node.postTransmission(postTransmission);
+  uint8_t res = node.readHoldingRegisters(0x0000, 1);
+  if (res == node.ku8MBSuccess) {
+    float rawWind = node.getResponseBuffer(0) / 10.0f;
+    if (rawWind <= 60.0f) {
+      curWind = 0.6f * lastGoodWind + 0.4f * rawWind;
+      lastGoodWind = curWind;
+      windOK = true;
+      Serial.printf("[WIND]       %.1f m/s (Raw: %.1f m/s)\n", curWind, rawWind);
+    } else {
+      curWind = lastGoodWind;
+      Serial.printf("[WIND]       Out of bounds: %.1f m/s (clamped)\n", rawWind);
+    }
+  } else {
+    curWind = lastGoodWind;
+    windOK = false;
+    Serial.printf("[WIND]       ERROR: %s (using: %.1f m/s)\n", modbusErrorStr(res).c_str(), curWind);
+  }
+}
+
+void readRainGauge() {
+  noInterrupts();
+  long tips = tipCount;
+  float rain = totalRainMM;
+  interrupts();
+  curRainMM = rain;
+  Serial.printf("[RAIN]       Tips: %ld | Total: %.2f mm\n", tips, curRainMM);
+}
+
+void readBatteryVoltage() {
+  if (!adsOK) { curBattery = lastGoodBattery; return; }
+  int32_t adcSum = 0;
+  for (int i = 0; i < 8; i++) { adcSum += ads.readADC_SingleEnded(0); delayMicroseconds(150); }
+  int16_t avgAdc = adcSum / 8;
+  float voltageA0 = avgAdc * 0.000125f;
+  float rawBattery = voltageA0 * (133.0f / 33.0f);
+  if (rawBattery >= 0.0f && rawBattery <= 16.0f) {
+    curBattery = 0.75f * lastGoodBattery + 0.25f * rawBattery;
+    lastGoodBattery = curBattery;
+    Serial.printf("[BATTERY]    %.2fV (A0: %.3fV | ADC: %d)\n", curBattery, voltageA0, avgAdc);
+  } else {
+    curBattery = lastGoodBattery;
+    Serial.printf("[BATTERY]    Abnormal reading: %.2fV (using fallback)\n", rawBattery);
+  }
+}
+
+void readAllSensors() {
+  Serial.println("\n─── [Sensor Acquisition Cycle] ──────────────────────");
+  readDHT();
+  readUltrasonic();
+  readLightSensor();
+  delay(80);
+  readWindSensor();
+  delay(50);
+  readRainGauge();
+  readBatteryVoltage();
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  FIREBASE (unchanged from v1)
+// ═══════════════════════════════════════════════════════════════════
+String buildJsonPayload() {
+  String json = "{";
+  json += "\"temp\":"     + String(curTemp, 1)     + ",";
+  json += "\"hum\":"      + String(curHum, 1)      + ",";
+  json += "\"pres\":1013.25,";
+  json += "\"wind\":"     + String(curWind, 1)     + ",";
+  json += "\"light\":"    + String(curLux, 1)      + ",";
+  json += "\"rain\":"     + String(curRainMM, 2)   + ",";
+  json += "\"distance\":" + String(curDistance, 1) + ",";
+  json += "\"battery\":"  + String(curBattery, 2)  + ",";
+  json += "\"isOnline\":true,";
+  json += "\"timestamp\":{\".sv\":\"timestamp\"}";
+  json += "}";
+  return json;
+}
+
+bool firebaseRequest(const char* method, const char* path, const String& json) {
+  HTTPClient http;
+  String url = String(FIREBASE_URL) + path;
+  http.begin(wifiClient, url);
+  http.addHeader("Content-Type", "application/json");
+  http.setTimeout(5000);
+  int code = (strcmp(method, "PUT") == 0) ? http.PUT(json) : http.POST(json);
+  http.end();
+  bool ok = code >= 200 && code < 300;
+  Serial.printf("[Firebase] %s %s %s (%d)\n", method, path, ok ? "OK" : "FAILED", code);
+  return ok;
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  SETUP
+// ═══════════════════════════════════════════════════════════════════
+void setup() {
+  Serial.begin(115200);
+  delay(500);
+  Serial.println("==================================================");
+  Serial.println("   CanalGuard Sensor Node v2 (QNX gateway link)   ");
+  Serial.println("==================================================");
+
+  pinMode(RS485_RTS, OUTPUT);
+  digitalWrite(RS485_RTS, LOW);
+  pinMode(RAIN_PIN, INPUT_PULLUP);
+  attachInterrupt(digitalPinToInterrupt(RAIN_PIN), onRainTip, FALLING);
+
+  dht.begin();
+  pinMode(TRIG_PIN, OUTPUT);
+  pinMode(ECHO_PIN, INPUT);
+  digitalWrite(TRIG_PIN, LOW);
+
+  if (ads.begin()) { ads.setGain(GAIN_ONE); adsOK = true; Serial.println("[INIT] ADS1115 OK"); }
+  else             { adsOK = false;         Serial.println("[INIT] ADS1115 FAILED — check I2C (SDA 21, SCL 22)"); }
+
+  Serial2.begin(BAUD_RATE, SERIAL_8N1, RS485_RX, RS485_TX);
+  node.begin(LIGHT_SENSOR_ADDR, Serial2);
+  node.preTransmission(preTransmission);
+  node.postTransmission(postTransmission);
+
+  gatewayIPValid = gatewayIP.fromString(GATEWAY_HOST);
+  if (!gatewayIPValid) Serial.printf("[GATEWAY] Bad GATEWAY_HOST '%s' — running in FALLBACK only\n", GATEWAY_HOST);
+
+  connectWiFi();
+  initESPNow();
+  startUdp();
+  wifiClient.setInsecure();
+
+  delay(2000);
+  Serial.println("=========== Entering Main Execution Loop ==========\n");
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  LOOP
+// ═══════════════════════════════════════════════════════════════════
+void loop() {
+  unsigned long now = millis();
+
+  if (now - lastSensorReadMs >= SENSOR_READ_INTERVAL) {
+    lastSensorReadMs = now;
+    readAllSensors();
+    alertCycle();
+  }
+
+  if (WiFi.status() != WL_CONNECTED) {
+    wifiOK = false;
+    if (now - lastWiFiRetryMs >= WIFI_RETRY_INTERVAL) {
+      lastWiFiRetryMs = now;
+      Serial.println("[WiFi] Reconnecting...");
+      connectWiFi();
+      initESPNow();
+      startUdp();
+    }
+  } else {
+    wifiOK = true;
+  }
+
+  if (wifiOK && now - lastLiveUploadMs >= LIVE_UPLOAD_INTERVAL) {
+    lastLiveUploadMs = now;
+    firebaseRequest("PUT", "/weather_station.json", buildJsonPayload());
+  }
+
+  if (wifiOK && firstHistoryDone && now - lastHistoryUploadMs >= HISTORY_UPLOAD_INTERVAL) {
+    lastHistoryUploadMs = now;
+    firebaseRequest("POST", "/weather_history.json", buildJsonPayload());
+  }
+  if (!firstHistoryDone && lastSensorReadMs > 0) {
+    firstHistoryDone = true;
+    lastHistoryUploadMs = now;
+  }
+
+  delay(10);
+}
