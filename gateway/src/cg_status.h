@@ -26,7 +26,7 @@ typedef struct {
     uint32_t last_rtt_ms;  /* round trip seen by the node, CG_RTT_NONE if none */
     float    distance_cm;
     float    rise_cm_min;
-    float    eta_merah_s;  /* < 0: not rising or unknown */
+    float    eta_merah_s;  /* < 0: no clear rise (see gateway_core.h) */
     float    temp_c;
     float    hum_pct;
     float    wind_ms;

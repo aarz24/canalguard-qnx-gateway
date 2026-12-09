@@ -1,29 +1,28 @@
-# stress.sh on QNX 8.0 (VirtualBox, VT-x, 2 vCPU), 2026-12-10 02:30 WIB
-
+# stress.sh on QNX 8.0 (VirtualBox 7.2, VT-x, 2 vCPU), 2026-12-10 03:40 WIB, exit 1
 == baseline: real-time priorities, no load ==
-PASS flood      node 21: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 437 max 2037 us | decision max 330 us
-  arrival times from io-sock: 186 of 186 packets; longest socket-buffer wait 246 us
-  arrival times from io-sock: 385 of 385 packets; longest socket-buffer wait 255 us
-  arrival times from io-sock: 583 of 583 packets; longest socket-buffer wait 312 us
-final: 600 decisions | latency p50 186 us, p99 307 us, p99.9 372 us, max 372 us, mean 195 us | misses 0 (deadline 10000 us)
-  arrival times from io-sock: 600 of 600 packets; longest socket-buffer wait 312 us
+PASS flood      node 21: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 504 max 1789 us | decision max 531 us
+  arrival times from io-sock: 183 of 183 packets; longest socket-buffer wait 305 us
+  arrival times from io-sock: 386 of 386 packets; longest socket-buffer wait 351 us
+  arrival times from io-sock: 585 of 585 packets; longest socket-buffer wait 518 us
+final: 600 decisions | latency p50 223 us, p99 451 us, p99.9 591 us, max 591 us, mean 237 us | misses 0 (deadline 10000 us)
+  arrival times from io-sock: 600 of 600 packets; longest socket-buffer wait 518 us
 == CPU load: real-time priorities ==
 cg-hog: 2 busy threads at SCHED_FIFO 15 for 31 s (io-sock at 21)
 cg-hog: stopped after 31 s
-PASS flood      node 22: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 325 max 3343 us | decision max 381 us
-  arrival times from io-sock: 600 of 600 packets; longest socket-buffer wait 360 us
-  arrival times from io-sock: 600 of 600 packets; longest socket-buffer wait 360 us
-final: 600 decisions | latency p50 205 us, p99 343 us, p99.9 440 us, max 440 us, mean 209 us | misses 0 (deadline 10000 us)
-  arrival times from io-sock: 600 of 600 packets; longest socket-buffer wait 360 us
+PASS flood      node 22: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 593 max 30747 us | decision max 1213 us
+  arrival times from io-sock: 600 of 600 packets; longest socket-buffer wait 1189 us
+  arrival times from io-sock: 600 of 600 packets; longest socket-buffer wait 1189 us
+final: 600 decisions | latency p50 322 us, p99 622 us, p99.9 30549 us, max 30549 us, mean 371 us | misses 1 (deadline 10000 us)
+  arrival times from io-sock: 600 of 600 packets; longest socket-buffer wait 1189 us
 == CPU load: real-time priorities OFF (canalguardd -N) ==
 cg-hog: 2 busy threads at SCHED_FIFO 15 for 31 s (io-sock at 21)
 cg-hog: stopped after 31 s
 FAIL flood      node 23: sent 600 (corrupted 0), replies 0, timeouts 600, bad 0, wrong-ack 0, answered-corrupt 0 | levels - | rtt avg 0 max 0 us | decision max 0 us
   arrival times from io-sock: 0 of 0 packets; longest socket-buffer wait 0 us
-final: 2 decisions | latency p50 30007771 us, p99 30007771 us, p99.9 30007771 us, max 30007771 us, mean 29982646 us | misses 2 (deadline 10000 us)
-  arrival times from io-sock: 2 of 2 packets; longest socket-buffer wait 30007292 us
+final: 2 decisions | latency p50 30010003 us, p99 30010003 us, p99.9 30010003 us, max 30010003 us, mean 29984616 us | misses 2 (deadline 10000 us)
+  arrival times from io-sock: 2 of 2 packets; longest socket-buffer wait 30009761 us
 == summary ==
 PASS baseline: 600 of 600 replies within 40 ms, 0 deadline misses
-PASS CPU load, real-time priorities: 600 of 600 replies within 40 ms, 0 deadline misses
+FAIL CPU load, real-time priorities
 PASS CPU load, priorities OFF: the gateway stalled as expected (600 of 600 replies late or missing, 2 deadline misses)
-STRESS: ALL PASSED
+STRESS: FAILED

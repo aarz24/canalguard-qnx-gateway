@@ -33,12 +33,17 @@ static void decide(cg_node_t *n, const cg_telemetry_t *t)
 
     cg_fc_add(&n->fc, t->uptime_ms, d);
     cg_rise_t r = cg_fc_rise(&n->fc);
+    /* A clear rise: fast enough to matter and well above the noise. */
+    int rising = r.valid && r.rise_cm_min >= CG_EARLY_RISE_CM_MIN &&
+                 r.rise_cm_min >= CG_EARLY_T * r.stderr_cm_min;
+    float eta = rising ? cg_fc_eta_s(d, r.rise_cm_min, CG_RED_CM) : -1.0f;
     n->rise_cm_min = r.valid ? r.rise_cm_min : 0.0f;
-    n->eta_merah_s = r.valid ? cg_fc_eta_s(d, r.rise_cm_min, CG_RED_CM) : -1.0f;
+    /* The ETA is reported only after CG_EARLY_STREAK clear rises in a row, so sensor noise
+     * doesn't show up as "MERAH in N min". */
+    n->rise_streak = rising ? (n->rise_streak < CG_EARLY_STREAK ? n->rise_streak + 1 : n->rise_streak) : 0;
+    n->eta_merah_s = n->rise_streak >= CG_EARLY_STREAK ? eta : -1.0f;
 
-    int warn = r.valid && r.rise_cm_min >= CG_EARLY_RISE_CM_MIN &&
-               r.rise_cm_min >= CG_EARLY_T * r.stderr_cm_min &&
-               n->eta_merah_s >= 0.0f && n->eta_merah_s <= CG_EARLY_ETA_S;
+    int warn = rising && eta >= 0.0f && eta <= CG_EARLY_ETA_S;
     if (warn) {
         n->clear_streak = 0;
         if (n->early_streak < CG_EARLY_STREAK)

@@ -84,7 +84,7 @@ typedef struct __attribute__((packed)) {
     uint32_t seq;         /* +1 per command */
     uint32_t ack_seq;     /* telemetry seq this command answers */
     float    rise_cm_min; /* water rise rate, > 0 means rising */
-    float    eta_merah_s; /* seconds until MERAH at this rate, < 0 = not rising or unknown */
+    float    eta_merah_s; /* seconds until MERAH at this rate, < 0 = no clear rise yet */
     uint32_t decision_us; /* packet received -> command sent, microseconds */
     uint32_t crc32;       /* CRC-32 of all bytes above */
 } cg_command_t;

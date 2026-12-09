@@ -1,0 +1,31 @@
+# Real ESP32 sensor node over WiFi -> QNX 8.0 gateway (VirtualBox, bridged), 2026-12-10 04:15 WIB, 300 s, cg-cloud uploading
+
+== /dev/canalguard/stats (gateway side) ==
+canalguardd up 1309 s, deadline 10000 us
+decisions 100, deadline misses 0
+latency p50 280 us, p99 909 us, max 952 us, mean 322 us
+packets valid 100, stale 0, rejected 0, replies 100, send errors 0
+node 1: HIJAU (threshold), online, 98.0 cm, seq 128, node mode GATEWAY
+
+== cg-cloud ==
+cg-cloud: PUT weather_station 200 in 0.02 s (node 1 seq 125, 98.0 cm, HIJAU)
+cg-cloud: POST weather_history 200 in 0.02 s
+cg-cloud: PUT weather_station 200 in 0.02 s (node 1 seq 126, 98.0 cm, HIJAU)
+cg-cloud: PUT weather_station 200 in 0.02 s (node 1 seq 127, 98.0 cm, HIJAU)
+
+== ESP32 serial log ==
+node side: 100 replies, 0 without reply; decided in 127-874 us (median 186); round trip 6-44 ms (median 11)
+
+first lines:
+   2.4  [GATEWAY]    #29 -> HIJAU (threshold) | decided in 240 us | round trip 13 ms
+   2.5  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+   5.5  [GATEWAY]    #30 -> HIJAU (threshold) | decided in 146 us | round trip 8 ms
+   5.5  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+   8.4  [GATEWAY]    #31 -> HIJAU (threshold) | decided in 171 us | round trip 13 ms
+   8.4  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  11.5  [GATEWAY]    #32 -> HIJAU (threshold) | decided in 186 us | round trip 13 ms
+  11.5  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  14.4  [GATEWAY]    #33 -> HIJAU (threshold) | decided in 211 us | round trip 13 ms
+  14.4  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  17.5  [GATEWAY]    #34 -> HIJAU (threshold) | decided in 175 us | round trip 16 ms
+  17.5  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU

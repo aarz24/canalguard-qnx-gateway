@@ -1,0 +1,35 @@
+# resmgr_check.sh on QNX 8.0 (VirtualBox 7.2, VT-x, 2 vCPU), 2026-12-10 03:40 WIB, exit 0
+--- ls -l /dev/canalguard-test ---
+total 0
+--w-------  1 root root 0 2026-12-10 03:43 ctl
+-r--r--r--  1 root root 0 2026-12-10 03:43 stats
+-r--r--r--  1 root root 0 2026-12-10 03:43 status
+PASS cat /dev/canalguard-test/status
+--- /dev/canalguard-test/status ---
+{
+  "gateway": "canalguardd", "status_version": 1, "uptime_s": 3, "deadline_us": 10000,
+  "decisions": 100, "deadline_misses": 0,
+  "latency_us": {"p50": 167, "p99": 342, "max": 349, "mean": 180},
+  "packets": {"valid": 100, "stale": 0, "rejected": 0, "replies": 100, "send_errors": 0},
+  "nodes": [
+    {"id": 31, "online": true, "age_ms": 12, "level": "MERAH", "level_num": 2, "source": "threshold", "distance_cm": 20.0, "rise_cm_min": 0.0, "eta_merah_s": null,
+     "temp_c": 28.0, "hum_pct": 80.0, "wind_ms": 0.0, "light_lux": 0.0, "rain_mm": 0.00, "battery_v": 12.40, "node_level": "MERAH", "node_mode": "GATEWAY", "last_rtt_ms": null, "seq": 100}
+  ]
+}
+PASS status shows node 31 at MERAH
+--- /dev/canalguard-test/stats ---
+canalguardd up 3 s, deadline 10000 us
+decisions 100, deadline misses 0
+latency p50 167 us, p99 342 us, max 349 us, mean 180 us
+packets valid 100, stale 0, rejected 0, replies 100, send errors 0
+node 31: MERAH (threshold), online, 20.0 cm, seq 100, node mode GATEWAY
+PASS stats counts 100 decisions
+PASS write reset to ctl
+PASS stats shows 0 decisions after reset
+PASS ctl rejects unknown commands
+PASS status can't be written
+PASS flood      node 32: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 want 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 337 max 8754 us | decision max 336 us
+final: 600 decisions | latency p50 178 us, p99 280 us, p99.9 432 us, max 432 us, mean 185 us | misses 0 (deadline 10000 us)
+PASS 600 replies within 40 ms while two readers read the status file 7547 times
+PASS 0 deadline misses with the readers running
+RESMGR CHECK: ALL PASSED

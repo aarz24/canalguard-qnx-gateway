@@ -32,8 +32,10 @@ typedef struct {
     int            early;        /* early KUNING active */
     int            early_streak; /* decisions in a row meeting the early-warning rule */
     int            clear_streak; /* decisions in a row not meeting it */
+    int            rise_streak;  /* decisions in a row with a clear rise (capped at CG_EARLY_STREAK) */
     float          rise_cm_min;  /* latest rise-rate estimate, 0 if unknown */
-    float          eta_merah_s;  /* seconds to MERAH at that rate, -1 if not rising or unknown */
+    float          eta_merah_s;  /* seconds to MERAH at that rate; -1 until the water has clearly
+                                    risen for CG_EARLY_STREAK decisions in a row */
     uint32_t       cmd_seq;      /* commands produced for this node */
     uint64_t       last_rx_ms;   /* gateway clock of the last valid packet (new or not) */
     uint32_t       fresh;        /* new readings processed */

@@ -19,15 +19,25 @@
        the safety floor: the display never shows less than this.
     2. Send a cg_telemetry_t packet (proto/canalguard_proto.h) to the QNX
        gateway on UDP port 5005.
-    3. Wait up to 300 ms for the gateway's cg_command_t reply.
+    3. Wait up to 300 ms for the gateway's cg_command_t reply, sending the
+       same packet once more if there is no reply after 150 ms.
     4. Show the higher of the gateway's level and the node's own level on
        the 3-color display, through the same ESP-NOW AlertPacket as v1
        (the actuator firmware is unchanged).
     If the gateway hasn't answered for 10 s the node reports FALLBACK mode
     and uses only its own level, exactly like v1.
 
-  Firebase uploads still happen here in v2. (Moving them to the gateway's
-  cloud process comes next.)
+  Firebase: while the gateway answers, its cg-cloud process uploads the
+  readings, so this loop never waits on HTTPS. In FALLBACK the node uploads
+  by itself, like v1.
+
+  WiFi reconnects in the background; the node keeps measuring and alerting
+  on its own thresholds meanwhile.
+
+  Demo build (env esp32dev_slowcloud, for "before" footage only):
+  CG_DEMO_V1_SLOW_CLOUD_MS makes the node behave like v1 (no gateway, alerts
+  and uploads in one loop) and makes every Firebase request block that many
+  ms first, like a request that runs into its timeout.
   ══════════════════════════════════════════════════════════════════════
 */
 
@@ -73,8 +83,15 @@ const unsigned long LIVE_UPLOAD_INTERVAL    = 3000;
 const unsigned long HISTORY_UPLOAD_INTERVAL = 60000;
 const unsigned long WIFI_RETRY_INTERVAL     = 30000;
 const unsigned long ULTRASONIC_TIMEOUT_US   = 35000;
-const unsigned long GATEWAY_REPLY_TIMEOUT   = 300;    // ms to wait for the command
+const unsigned long GATEWAY_REPLY_TIMEOUT   = 300;    // ms to wait for the command, in total
+const unsigned long GATEWAY_RESEND_MS       = 150;    // no reply by then: send the packet once more
 const unsigned long GATEWAY_SILENCE_MS      = 10000;  // no reply this long → FALLBACK
+
+#ifdef CG_DEMO_V1_SLOW_CLOUD_MS
+static const bool DEMO_V1 = true;    // "before" demo build: see the header comment
+#else
+static const bool DEMO_V1 = false;
+#endif
 
 // ═══════════════════════════════════════════════════════════════════
 //  INSTANCES
@@ -107,6 +124,7 @@ static bool          firstHistoryDone    = false;
 
 static float lastGoodTemp = 27.0f, lastGoodHum = 70.0f, lastGoodLux = 0.0f;
 static float lastGoodWind = 0.0f, lastGoodDistance = 120.0f, lastGoodBattery = 12.6f;
+static bool  distanceSeeded = false;   // smoothing starts from the first real echo
 
 static float curTemp = 27.0f, curHum = 70.0f, curLux = 0.0f, curWind = 0.0f;
 static float curRainMM = 0.0f, curDistance = 120.0f, curBattery = 12.6f;
@@ -245,6 +263,30 @@ void initESPNow() {
   Serial.printf("[ESP-NOW] Ready (broadcast) on channel %d | MAC: %s\n", ch, WiFi.macAddress().c_str());
 }
 
+/**
+ * Called every loop. Never blocks: the radio reconnects in the background
+ * (auto-reconnect, plus a nudge every WIFI_RETRY_INTERVAL) while the node keeps
+ * measuring and alerting on its own thresholds.
+ */
+void serviceWiFi(unsigned long now) {
+  bool up = WiFi.status() == WL_CONNECTED;
+  if (up && !wifiOK) {
+    WiFi.setSleep(false);
+    Serial.printf("[WiFi] Connected again. IP: %s | RSSI: %d dBm | Channel: %d\n",
+                  WiFi.localIP().toString().c_str(), WiFi.RSSI(), WiFi.channel());
+    initESPNow();
+    startUdp();
+  } else if (!up && wifiOK) {
+    Serial.println("[WiFi] Connection lost. Alerting on own thresholds; reconnecting in the background.");
+    lastWiFiRetryMs = now;
+  } else if (!up && now - lastWiFiRetryMs >= WIFI_RETRY_INTERVAL) {
+    lastWiFiRetryMs = now;
+    Serial.println("[WiFi] Still disconnected; asking the radio to reconnect.");
+    WiFi.reconnect();
+  }
+  wifiOK = up;
+}
+
 /** Same rule as v1: escalate immediately, step down only past the hysteresis margin. */
 uint8_t computeAlertLevel(uint8_t current, float d) {
   if (d <= 0) return current;
@@ -270,12 +312,19 @@ void drainUdp() {
   while (udp.parsePacket() > 0) udp.flush();
 }
 
+bool sendTelemetry(const cg_telemetry_t& t) {
+  udp.beginPacket(gatewayIP, CG_PORT_GATEWAY);
+  udp.write((const uint8_t*)&t, sizeof t);
+  return udp.endPacket();
+}
+
 /**
  * Send this cycle's telemetry and wait up to GATEWAY_REPLY_TIMEOUT ms for the
- * matching command. Returns true and sets gatewayLevel on a valid reply.
+ * matching command, resending it once after GATEWAY_RESEND_MS. Returns true and
+ * sets gatewayLevel on a valid reply.
  */
 bool exchangeWithGateway() {
-  if (!wifiOK || !gatewayIPValid) return false;
+  if (DEMO_V1 || !wifiOK || !gatewayIPValid) return false;
 
   drainUdp();   // late replies to earlier packets
 
@@ -300,11 +349,16 @@ bool exchangeWithGateway() {
   cg_telemetry_seal(&t);
 
   unsigned long t0 = millis();
-  udp.beginPacket(gatewayIP, CG_PORT_GATEWAY);
-  udp.write((const uint8_t*)&t, sizeof t);
-  if (!udp.endPacket()) { gwTimeouts++; return false; }
+  if (!sendTelemetry(t)) { gwTimeouts++; return false; }
+  bool resent = false;
 
   while (millis() - t0 < GATEWAY_REPLY_TIMEOUT) {
+    if (!resent && millis() - t0 >= GATEWAY_RESEND_MS) {
+      // WiFi here loses packets in short bursts; the same packet (same seq) once more often
+      // gets through. The gateway answers a repeat without counting it as a new reading.
+      resent = true;
+      sendTelemetry(t);
+    }
     int len = udp.parsePacket();
     if (len <= 0) { delay(1); continue; }
     uint8_t buf[sizeof(cg_command_t)];
@@ -328,16 +382,16 @@ bool exchangeWithGateway() {
     if (c.eta_merah_s >= 0)
       snprintf(trend, sizeof trend, " | rising %.1f cm/min, MERAH in ~%.1f min",
                c.rise_cm_min, c.eta_merah_s / 60.0f);
-    Serial.printf("[GATEWAY]    #%lu -> %s (%s)%s | decided in %lu us | round trip %lu ms\n",
+    Serial.printf("[GATEWAY]    #%lu -> %s (%s)%s | decided in %lu us | round trip %lu ms%s\n",
                   (unsigned long)t.seq, LEVEL_NAMES[c.level], SOURCE_NAMES[c.source], trend,
-                  (unsigned long)c.decision_us, rtt);
+                  (unsigned long)c.decision_us, rtt, resent ? " (sent twice)" : "");
     return true;
   }
   gwTimeouts++;
   lastRttMs = CG_RTT_NONE;
-  Serial.printf("[GATEWAY]    #%lu no reply within %lu ms (replies %lu, timeouts %lu, bad %lu)\n",
+  Serial.printf("[GATEWAY]    #%lu no reply within %lu ms, sent twice (replies %lu, timeouts %lu, bad %lu) | WiFi RSSI %d dBm\n",
                 (unsigned long)t.seq, GATEWAY_REPLY_TIMEOUT, (unsigned long)gwReplies,
-                (unsigned long)gwTimeouts, (unsigned long)gwBad);
+                (unsigned long)gwTimeouts, (unsigned long)gwBad, WiFi.RSSI());
   return false;
 }
 
@@ -370,7 +424,7 @@ void alertCycle() {
                   fresh ? "" : " (last gateway reply)");
   } else {
     shownLevel = ownLevel;
-    Serial.printf("[ALERT]      mode FALLBACK | own %s -> show %s\n",
+    Serial.printf("[ALERT]      mode %s | own %s -> show %s\n", DEMO_V1 ? "v1 (demo, no gateway)" : "FALLBACK",
                   LEVEL_NAMES[ownLevel], LEVEL_NAMES[shownLevel]);
   }
   sendAlertToActuator();
@@ -421,7 +475,10 @@ void readUltrasonic() {
       for (int j = i + 1; j < validCount; j++)
         if (samples[i] > samples[j]) { float tmp = samples[i]; samples[i] = samples[j]; samples[j] = tmp; }
     float medianDist = samples[validCount / 2];
-    curDistance = (lastGoodDistance > 0) ? 0.65f * lastGoodDistance + 0.35f * medianDist : medianDist;
+    // Seed the smoothing with the first real echo. Starting from the 120 cm default made the
+    // first ~20 s after boot look like a fast rise to the gateway's forecast (false early KUNING).
+    curDistance = distanceSeeded ? 0.65f * lastGoodDistance + 0.35f * medianDist : medianDist;
+    distanceSeeded = true;
     lastGoodDistance = curDistance;
     ultrasonicOK = true;
     Serial.printf("[ULTRASONIC]  %.1f cm (Median of %d valid pings | Temp: %.1f°C | v=%.1f m/s)\n",
@@ -513,7 +570,7 @@ void readAllSensors() {
 }
 
 // ═══════════════════════════════════════════════════════════════════
-//  FIREBASE (unchanged from v1)
+//  FIREBASE (same payload as v1; used only in FALLBACK)
 // ═══════════════════════════════════════════════════════════════════
 String buildJsonPayload() {
   String json = "{";
@@ -532,6 +589,12 @@ String buildJsonPayload() {
 }
 
 bool firebaseRequest(const char* method, const char* path, const String& json) {
+  unsigned long t0 = millis();
+#ifdef CG_DEMO_V1_SLOW_CLOUD_MS
+  Serial.printf("[Firebase] SIMULATED SLOW CLOUD: %s %s blocks the loop for %d ms first\n",
+                method, path, CG_DEMO_V1_SLOW_CLOUD_MS);
+  delay(CG_DEMO_V1_SLOW_CLOUD_MS);
+#endif
   HTTPClient http;
   String url = String(FIREBASE_URL) + path;
   http.begin(wifiClient, url);
@@ -540,8 +603,26 @@ bool firebaseRequest(const char* method, const char* path, const String& json) {
   int code = (strcmp(method, "PUT") == 0) ? http.PUT(json) : http.POST(json);
   http.end();
   bool ok = code >= 200 && code < 300;
-  Serial.printf("[Firebase] %s %s %s (%d)\n", method, path, ok ? "OK" : "FAILED", code);
+  Serial.printf("[Firebase] %s %s %s (%d) in %lu ms\n", method, path, ok ? "OK" : "FAILED", code,
+                millis() - t0);
   return ok;
+}
+
+/**
+ * Who uploads right now: the gateway's cg-cloud, or this node after GATEWAY_SILENCE_MS
+ * without a gateway reply. Boot counts as the last reply, so a gateway that answers within
+ * the first seconds takes over before the node opens its first (slow) HTTPS connection.
+ */
+bool nodeUploads() {
+  static int last = -1;
+  unsigned long lastContact = gatewayEverOk ? lastGatewayOkMs : 0;
+  bool mine = DEMO_V1 || millis() - lastContact >= GATEWAY_SILENCE_MS;
+  if ((int)mine != last) {
+    last = mine;
+    Serial.println(mine ? "[Firebase] Node uploads by itself (no gateway)"
+                        : "[Firebase] Gateway's cg-cloud uploads; node uploads paused");
+  }
+  return mine;
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -552,6 +633,9 @@ void setup() {
   delay(500);
   Serial.println("==================================================");
   Serial.println("   CanalGuard Sensor Node v2 (QNX gateway link)   ");
+#ifdef CG_DEMO_V1_SLOW_CLOUD_MS
+  Serial.printf("   DEMO BUILD: v1 behaviour, simulated %d ms slow cloud\n", CG_DEMO_V1_SLOW_CLOUD_MS);
+#endif
   Serial.println("==================================================");
 
   pinMode(RS485_RTS, OUTPUT);
@@ -572,6 +656,11 @@ void setup() {
   node.preTransmission(preTransmission);
   node.postTransmission(postTransmission);
 
+  // Log why the WiFi link drops (e.g. 200 = beacon timeout, 201 = AP not found).
+  WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t info) {
+    Serial.printf("[WiFi] Disconnected, reason %u\n", info.wifi_sta_disconnected.reason);
+  }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+
   gatewayIPValid = gatewayIP.fromString(GATEWAY_HOST);
   if (!gatewayIPValid) Serial.printf("[GATEWAY] Bad GATEWAY_HOST '%s' — running in FALLBACK only\n", GATEWAY_HOST);
 
@@ -590,31 +679,22 @@ void setup() {
 void loop() {
   unsigned long now = millis();
 
+  serviceWiFi(now);
+
   if (now - lastSensorReadMs >= SENSOR_READ_INTERVAL) {
     lastSensorReadMs = now;
     readAllSensors();
     alertCycle();
   }
 
-  if (WiFi.status() != WL_CONNECTED) {
-    wifiOK = false;
-    if (now - lastWiFiRetryMs >= WIFI_RETRY_INTERVAL) {
-      lastWiFiRetryMs = now;
-      Serial.println("[WiFi] Reconnecting...");
-      connectWiFi();
-      initESPNow();
-      startUdp();
-    }
-  } else {
-    wifiOK = true;
-  }
+  bool upload = wifiOK && nodeUploads();
 
-  if (wifiOK && now - lastLiveUploadMs >= LIVE_UPLOAD_INTERVAL) {
+  if (upload && now - lastLiveUploadMs >= LIVE_UPLOAD_INTERVAL) {
     lastLiveUploadMs = now;
     firebaseRequest("PUT", "/weather_station.json", buildJsonPayload());
   }
 
-  if (wifiOK && firstHistoryDone && now - lastHistoryUploadMs >= HISTORY_UPLOAD_INTERVAL) {
+  if (upload && firstHistoryDone && now - lastHistoryUploadMs >= HISTORY_UPLOAD_INTERVAL) {
     lastHistoryUploadMs = now;
     firebaseRequest("POST", "/weather_history.json", buildJsonPayload());
   }

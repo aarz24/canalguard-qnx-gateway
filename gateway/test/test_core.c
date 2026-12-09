@@ -224,7 +224,7 @@ static void noisy_water_never_warns_early(void)
 {
     cg_command_t c;
     uint32_t s = 4242u;
-    int predicted = 0;
+    int predicted = 0, eta_shown = 0, eta_soon = 0;
     for (int run = 0; run < 20; run++) { /* 20 runs of 10 minutes at 51 +- 2 cm and 60 +- 2 cm */
         cg_node_init(&fn, 1);
         float base = (run % 2) ? 60.0f : 51.0f;
@@ -233,9 +233,28 @@ static void noisy_water_never_warns_early(void)
             float noise = ((float)(s >> 24) - 128.0f) / 128.0f * 2.0f;
             feed(&fn, i, base + noise, &c);
             predicted |= (c.source == CG_SRC_PREDICTIVE);
+            eta_shown += (c.eta_merah_s >= 0.0f);
+            eta_soon += (c.eta_merah_s >= 0.0f && c.eta_merah_s <= CG_EARLY_ETA_S);
         }
     }
     CHECK_EQ(predicted, 0);
+    /* Noise rarely gets an ETA (3 of these 4000 decisions), and never one inside the warning horizon. */
+    CHECK(eta_shown <= 4);
+    CHECK_EQ(eta_soon, 0);
+}
+
+static void slow_creep_has_a_rise_but_no_eta_before_it_is_clear(void)
+{
+    cg_command_t c;
+    cg_node_init(&fn, 1);
+    feed(&fn, 0, 90.0f, &c);
+    feed(&fn, 1, 89.9f, &c); /* 2 cm/min, but too little history to call it a rise */
+    CHECK(c.eta_merah_s < 0.0f);
+    for (uint32_t i = 2; i <= 40; i++) /* 0.5 cm/min: real, but below the 1 cm/min rule */
+        feed(&fn, i, 90.0f - 0.025f * (float)i, &c);
+    CHECK(c.rise_cm_min > 0.4f && c.rise_cm_min < 0.6f);
+    CHECK(c.eta_merah_s < 0.0f);
+    CHECK_EQ(c.level, CG_LEVEL_HIJAU);
 }
 
 static void early_warning_clears_when_the_rise_stops(void)
@@ -260,6 +279,7 @@ void test_core_all(void)
     RUN(prediction_never_gives_merah);
     RUN(falling_water_never_warns_early);
     RUN(noisy_water_never_warns_early);
+    RUN(slow_creep_has_a_rise_but_no_eta_before_it_is_clear);
     RUN(early_warning_clears_when_the_rise_stops);
     RUN(first_reading_sets_level_and_command);
     RUN(duplicate_and_reordered_packets_are_stale);

@@ -21,7 +21,8 @@ QNX_CC      ?= qcc
 QNX_VARIANT ?= gcc_ntox86_64
 QNX_OUT     := build/qnx-x86_64
 QNX_CFLAGS  := -V$(QNX_VARIANT) $(CFLAGS_COMMON)
-QNX_BINS    := $(QNX_OUT)/cg_tests $(QNX_OUT)/canalguardd $(QNX_OUT)/cg-sim $(QNX_OUT)/cg-hog
+QNX_BINS    := $(QNX_OUT)/cg_tests $(QNX_OUT)/canalguardd $(QNX_OUT)/cg-sim $(QNX_OUT)/cg-hog \
+               $(QNX_OUT)/cg-cloud
 
 .PHONY: host-test qnx clean
 
@@ -49,6 +50,11 @@ $(QNX_OUT)/cg-sim: src/cg_sim.c src/alert_logic.c $(DEPS)
 $(QNX_OUT)/cg-hog: src/cg_hog.c
 	@mkdir -p $(@D)
 	$(QNX_CC) $(QNX_CFLAGS) -o $@ src/cg_hog.c
+
+# libcurl, OpenSSL and zlib come with QNX SDP 8.0 (and are in the target image).
+$(QNX_OUT)/cg-cloud: src/cg_cloud.c src/gateway_core.c src/alert_logic.c src/forecast.c $(DEPS)
+	@mkdir -p $(@D)
+	$(QNX_CC) $(QNX_CFLAGS) -o $@ src/cg_cloud.c src/gateway_core.c src/alert_logic.c src/forecast.c -lcurl -lm
 
 clean:
 	rm -rf build

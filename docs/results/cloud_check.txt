@@ -1,0 +1,22 @@
+# cloud_check.sh on QNX 8.0 (VirtualBox 7.2, VT-x, 2 vCPU), 2026-12-10 03:40 WIB, exit 0
+PASS flood      node 41: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 want 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 381 max 1410 us | decision max 350 us
+final: 600 decisions | latency p50 192 us, p99 374 us, p99.9 470 us, max 470 us, mean 203 us | misses 0 (deadline 10000 us)
+--- cg-cloud log (excerpt) ---
+      1 cg-cloud: pid 158740506, every 1 s from /dev/canalguard-test/status (dry run); SIGUSR1 toggles a 10 s simulated stall
+      1 cg-cloud: dry run, would PUT weather_station (distance 80.0 cm, HIJAU)
+      1 cg-cloud: dry run, would PUT weather_station (distance 78.0 cm, HIJAU)
+      1 cg-cloud: dry run, would PUT weather_station (distance 76.0 cm, HIJAU)
+      1 cg-cloud: dry run, would PUT weather_station (distance 74.0 cm, HIJAU)
+      1 cg-cloud: dry run, would PUT weather_station (distance 72.0 cm, HIJAU)
+      1 cg-cloud: simulated network stall, 10 s
+      1 cg-cloud: dry run, would PUT weather_station (distance 70.0 cm, HIJAU)
+      1 cg-cloud: simulated network stall, 10 s
+      1 cg-cloud: dry run, would PUT weather_station (distance 49.9 cm, KUNING)
+      1 cg-cloud: dry run, would PUT weather_station (distance 45.9 cm, KUNING)
+      1 cg-cloud: pid 158793754, every 1 s from /dev/canalguard-test/status (dry run); SIGUSR1 toggles a 10 s simulated stall
+PASS 600 replies within 40 ms while cg-cloud was stalled, killed and restarted
+PASS 0 deadline misses
+PASS cg-cloud did stall
+PASS cg-cloud was restarted after being killed
+PASS cg-cloud read node 41 through devctl
+CLOUD CHECK: ALL PASSED

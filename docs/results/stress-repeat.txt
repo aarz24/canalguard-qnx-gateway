@@ -1,0 +1,41 @@
+# stress.sh repeated 4 times on QNX 8.0 (VirtualBox 7.2, VT-x, 2 vCPU), 2026-12-10 03:50-03:58 WIB (summary lines only; full output of one run is in stress.txt)
+== repeat run 1 (exit 0) ==
+PASS flood      node 21: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 445 max 2058 us | decision max 746 us
+final: 600 decisions | latency p50 186 us, p99 332 us, p99.9 886 us, max 886 us, mean 198 us | misses 0 (deadline 10000 us)
+PASS flood      node 22: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 335 max 787 us | decision max 455 us
+final: 600 decisions | latency p50 213 us, p99 329 us, p99.9 560 us, max 560 us, mean 219 us | misses 0 (deadline 10000 us)
+FAIL flood      node 23: sent 600 (corrupted 0), replies 0, timeouts 600, bad 0, wrong-ack 0, answered-corrupt 0 | levels - | rtt avg 0 max 0 us | decision max 0 us
+final: 2 decisions | latency p50 30015961 us, p99 30015961 us, p99.9 30015961 us, max 30015961 us, mean 29990567 us | misses 2 (deadline 10000 us)
+PASS baseline: 600 of 600 replies within 40 ms, 0 deadline misses
+PASS CPU load, real-time priorities: 600 of 600 replies within 40 ms, 0 deadline misses
+PASS CPU load, priorities OFF: the gateway stalled as expected (600 of 600 replies late or missing, 2 deadline misses)
+== repeat run 2 (exit 0) ==
+PASS flood      node 21: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 447 max 1829 us | decision max 373 us
+final: 600 decisions | latency p50 189 us, p99 346 us, p99.9 798 us, max 798 us, mean 203 us | misses 0 (deadline 10000 us)
+PASS flood      node 22: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 327 max 504 us | decision max 265 us
+final: 600 decisions | latency p50 211 us, p99 279 us, p99.9 307 us, max 307 us, mean 215 us | misses 0 (deadline 10000 us)
+FAIL flood      node 23: sent 600 (corrupted 0), replies 0, timeouts 600, bad 0, wrong-ack 0, answered-corrupt 0 | levels - | rtt avg 0 max 0 us | decision max 0 us
+final: 2 decisions | latency p50 30009085 us, p99 30009085 us, p99.9 30009085 us, max 30009085 us, mean 29983748 us | misses 2 (deadline 10000 us)
+PASS baseline: 600 of 600 replies within 40 ms, 0 deadline misses
+PASS CPU load, real-time priorities: 600 of 600 replies within 40 ms, 0 deadline misses
+PASS CPU load, priorities OFF: the gateway stalled as expected (600 of 600 replies late or missing, 2 deadline misses)
+== repeat run 3 (exit 0) ==
+PASS flood      node 21: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 445 max 6810 us | decision max 334 us
+final: 600 decisions | latency p50 188 us, p99 339 us, p99.9 414 us, max 414 us, mean 202 us | misses 0 (deadline 10000 us)
+PASS flood      node 22: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 329 max 717 us | decision max 324 us
+final: 600 decisions | latency p50 212 us, p99 306 us, p99.9 398 us, max 398 us, mean 215 us | misses 0 (deadline 10000 us)
+FAIL flood      node 23: sent 600 (corrupted 0), replies 0, timeouts 600, bad 0, wrong-ack 0, answered-corrupt 0 | levels - | rtt avg 0 max 0 us | decision max 0 us
+final: 2 decisions | latency p50 30007179 us, p99 30007179 us, p99.9 30007179 us, max 30007179 us, mean 29982190 us | misses 2 (deadline 10000 us)
+PASS baseline: 600 of 600 replies within 40 ms, 0 deadline misses
+PASS CPU load, real-time priorities: 600 of 600 replies within 40 ms, 0 deadline misses
+PASS CPU load, priorities OFF: the gateway stalled as expected (600 of 600 replies late or missing, 2 deadline misses)
+== repeat run 4 (exit 0) ==
+PASS flood      node 21: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 442 max 2075 us | decision max 327 us
+final: 600 decisions | latency p50 186 us, p99 335 us, p99.9 385 us, max 385 us, mean 201 us | misses 0 (deadline 10000 us)
+PASS flood      node 22: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 328 max 581 us | decision max 255 us
+final: 600 decisions | latency p50 213 us, p99 285 us, p99.9 385 us, max 385 us, mean 215 us | misses 0 (deadline 10000 us)
+FAIL flood      node 23: sent 600 (corrupted 0), replies 0, timeouts 600, bad 0, wrong-ack 0, answered-corrupt 0 | levels - | rtt avg 0 max 0 us | decision max 0 us
+final: 2 decisions | latency p50 30008343 us, p99 30008343 us, p99.9 30008343 us, max 30008343 us, mean 29983268 us | misses 2 (deadline 10000 us)
+PASS baseline: 600 of 600 replies within 40 ms, 0 deadline misses
+PASS CPU load, real-time priorities: 600 of 600 replies within 40 ms, 0 deadline misses
+PASS CPU load, priorities OFF: the gateway stalled as expected (600 of 600 replies late or missing, 2 deadline misses)

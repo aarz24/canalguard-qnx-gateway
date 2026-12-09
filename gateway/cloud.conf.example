@@ -1,0 +1,3 @@
+# cg-cloud settings. Copy to cloud.conf (gitignored) next to the binaries on the target.
+firebase_url=https://your-project-default-rtdb.asia-southeast1.firebasedatabase.app
+ca_file=/data/canalguard/cacert.pem

@@ -1,0 +1,61 @@
+# rt_check.sh on QNX 8.0 (VirtualBox 7.2, VT-x, 2 vCPU), 2026-12-10 03:40 WIB, exit 0
+--- canalguardd threads (pidin) ---
+96219161   1 ./canalguardd                 10r SIGWAITINFO                                
+96219161   2 ./canalguardd                 50f RECEIVE        1                           
+96219161   3 ./canalguardd                 40f REPLY          188432                      
+96219161   4 ./canalguardd                 10r NANOSLEEP                                  
+96219161   5 ./canalguardd                 10r RECEIVE        2                           
+PASS flood      node 11: sent 1200 (corrupted 0), replies 1200, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 want 0,1,2 | first warning at 64.6 cm (predictive) | rtt avg 333 max 1493 us | decision max 1284 us
+--- gateway log ---
+canalguardd: CanalGuard gateway on UDP port 5105, decision deadline 10000 us
+  threads: cg-alert SCHED_FIFO 50 (tid 2), cg-rx SCHED_FIFO 40 (tid 3), cg-report priority 10 (tid 4)
+  alert channel: private, fixed priority; link check every 500 ms by timer pulse
+  shared state: mutex with priority inheritance; memory locked: yes
+  ClockCycles: 2112665949 per second; 100 ms sleep measured 120.48 ms (clock_gettime), 120.48 ms (ClockCycles)
+  latency measured from: io-sock packet arrival (SO_TIMESTAMP, SO_TS_MONOTONIC)
+  /dev/canalguard: status (JSON, devctl), stats, ctl - served by the cg-resmgr thread
+node 11: first packet, from 127.0.0.1:12671
+last 10 s: 183 decisions | latency p50 165 us, p99 353 us, p99.9 359 us, max 359 us, mean 183 us | misses 0 (deadline 10000 us)
+  packets: 183 valid, 0 stale, 0 rejected (size 0, magic 0, version 0, crc 0, range 0) | replies 183, send errors 0 | ring overflow 0, pulse errors 0, dropped log lines 0
+  arrival times from io-sock: 183 of 183 packets; longest socket-buffer wait 291 us
+  cg-alert effective priority while handling packets: 50
+  node 11: HIJAU (threshold), online, last 70.9 cm, seq 183
+node 11: HIJAU -> KUNING at 64.6 cm (predictive), rising 60.0 cm/min, MERAH in ~0.6 min, decided and sent in 176 us
+last 10 s: 200 decisions | latency p50 167 us, p99 375 us, p99.9 479 us, max 479 us, mean 181 us | misses 0 (deadline 10000 us)
+  packets: 383 valid, 0 stale, 0 rejected (size 0, magic 0, version 0, crc 0, range 0) | replies 383, send errors 0 | ring overflow 0, pulse errors 0, dropped log lines 0
+  arrival times from io-sock: 383 of 383 packets; longest socket-buffer wait 386 us
+  cg-alert effective priority while handling packets: 50
+  node 11: KUNING (predictive), online, last 60.9 cm, seq 383, rising 60.1 cm/min, MERAH in ~0.5 min
+last 10 s: 203 decisions | latency p50 161 us, p99 317 us, p99.9 358 us, max 358 us, mean 175 us | misses 0 (deadline 10000 us)
+  packets: 586 valid, 0 stale, 0 rejected (size 0, magic 0, version 0, crc 0, range 0) | replies 586, send errors 0 | ring overflow 0, pulse errors 0, dropped log lines 0
+  arrival times from io-sock: 586 of 586 packets; longest socket-buffer wait 386 us
+  cg-alert effective priority while handling packets: 50
+  node 11: KUNING (predictive), online, last 50.7 cm, seq 586, rising 60.1 cm/min, MERAH in ~0.3 min
+last 10 s: 199 decisions | latency p50 168 us, p99 381 us, p99.9 466 us, max 466 us, mean 185 us | misses 0 (deadline 10000 us)
+  packets: 785 valid, 0 stale, 0 rejected (size 0, magic 0, version 0, crc 0, range 0) | replies 785, send errors 0 | ring overflow 0, pulse errors 0, dropped log lines 0
+  arrival times from io-sock: 785 of 785 packets; longest socket-buffer wait 386 us
+  cg-alert effective priority while handling packets: 50
+  node 11: KUNING (threshold), online, last 40.8 cm, seq 785, rising 60.1 cm/min, MERAH in ~0.2 min
+last 10 s: 199 decisions | latency p50 167 us, p99 333 us, p99.9 1336 us, max 1336 us, mean 183 us | misses 0 (deadline 10000 us)
+  packets: 984 valid, 0 stale, 0 rejected (size 0, magic 0, version 0, crc 0, range 0) | replies 984, send errors 0 | ring overflow 0, pulse errors 0, dropped log lines 0
+  arrival times from io-sock: 984 of 984 packets; longest socket-buffer wait 648 us
+  cg-alert effective priority while handling packets: 50
+  node 11: KUNING (threshold), online, last 30.8 cm, seq 984, rising 60.1 cm/min, MERAH in ~0.0 min
+node 11: KUNING -> MERAH at 30.0 cm (threshold), rising 60.1 cm/min, MERAH in ~0.0 min, decided and sent in 146 us
+last 10 s: 200 decisions | latency p50 160 us, p99 352 us, p99.9 484 us, max 484 us, mean 178 us | misses 0 (deadline 10000 us)
+  packets: 1184 valid, 0 stale, 0 rejected (size 0, magic 0, version 0, crc 0, range 0) | replies 1184, send errors 0 | ring overflow 0, pulse errors 0, dropped log lines 0
+  arrival times from io-sock: 1184 of 1184 packets; longest socket-buffer wait 648 us
+  cg-alert effective priority while handling packets: 50
+  node 11: MERAH (threshold), online, last 20.8 cm, seq 1184, rising 60.0 cm/min, MERAH in ~0.0 min
+final: 1200 decisions | latency p50 165 us, p99 359 us, p99.9 484 us, max 1336 us, mean 181 us | misses 0 (deadline 10000 us)
+  packets: 1200 valid, 0 stale, 0 rejected (size 0, magic 0, version 0, crc 0, range 0) | replies 1200, send errors 0 | ring overflow 0, pulse errors 0, dropped log lines 0
+  arrival times from io-sock: 1200 of 1200 packets; longest socket-buffer wait 648 us
+  cg-alert effective priority while handling packets: 50
+  node 11: MERAH (threshold), online, last 20.0 cm, seq 1200, rising 60.0 cm/min, MERAH in ~0.0 min
+canalguardd: stopped by signal 15
+PASS alert thread runs SCHED_FIFO at priority 50
+PASS rx thread runs SCHED_FIFO at priority 40
+PASS simulated node: 1200 packets at 20 Hz, every reply valid, levels 0,1,2
+PASS 1200 decisions, 0 deadline misses
+PASS alert thread kept priority 50 while handling pulses from the priority-40 rx thread
+RT CHECK: ALL PASSED

@@ -1,0 +1,29 @@
+# e2e.sh on QNX 8.0 (VirtualBox 7.2, VT-x, 2 vCPU), 2026-12-10 03:40 WIB, exit 0
+PASS steady     node 11: sent 50 (corrupted 0), replies 50, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0 want 0 | rtt avg 352 max 782 us | decision max 328 us
+PASS flood      node 12: sent 120 (corrupted 0), replies 120, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 want 0,1,2 | first warning at 49.7 cm (threshold) | rtt avg 320 max 925 us | decision max 340 us
+PASS recede     node 13: sent 120 (corrupted 0), replies 120, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 2,1,0 want 2,1,0 | first warning at 20.0 cm (threshold) | rtt avg 334 max 1182 us | decision max 378 us
+PASS noisy      node 14: sent 200 (corrupted 0), replies 200, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1 want 0,1 | first warning at 49.6 cm (threshold) | rtt avg 312 max 1120 us | decision max 302 us
+PASS flood      node 15: sent 120 (corrupted 14), replies 106, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 want 0,1,2 | first warning at 49.7 cm (threshold) | rtt avg 309 max 678 us | decision max 280 us
+PASS dropout    node 16: sent 40 (corrupted 0), replies 40, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 1 want 1 | first warning at 45.0 cm (threshold) | rtt avg 363 max 1246 us | decision max 289 us
+PASS dropout    node 17: sent 40 (corrupted 0), replies 40, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 1 want 1 | first warning at 45.0 cm (threshold) | rtt avg 350 max 678 us | decision max 293 us
+PASS flood-slow node 18: sent 276 (corrupted 0), replies 276, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 want 0,1,2 | first warning at 69.6 cm (predictive) | rtt avg 343 max 1681 us | decision max 1037 us
+PASS offline   node 17: node 17: OFFLINE after 10.3 s without telemetry (level KUNING kept)
+node 17: OFFLINE after 10.3 s without telemetry (level KUNING kept)
+PASS online    node 17: node 17: back ONLINE after 11.1 s of silence
+PASS early     node 18: node 18: HIJAU -> KUNING at 69.6 cm (predictive), rising 4.0 cm/min, MERAH in ~9.9 min, decided and sent in 183 us
+--- gateway log (tail) ---
+node 18: KUNING -> MERAH at 30.0 cm (threshold), rising 4.0 cm/min, MERAH in ~0.0 min, decided and sent in 139 us
+final: 952 decisions | latency p50 158 us, p99 347 us, p99.9 1109 us, max 1109 us, mean 178 us | misses 0 (deadline 10000 us)
+  packets: 952 valid, 0 stale, 14 rejected (size 0, magic 0, version 2, crc 12, range 0) | replies 952, send errors 0 | ring overflow 0, pulse errors 0, dropped log lines 0
+  arrival times from io-sock: 952 of 952 packets; longest socket-buffer wait 996 us
+  cg-alert effective priority while handling packets: 50
+  node 11: HIJAU (threshold), OFFLINE, last 79.9 cm, seq 50
+  node 12: MERAH (threshold), OFFLINE, last 20.0 cm, seq 120
+  node 13: HIJAU (threshold), OFFLINE, last 80.0 cm, seq 120
+  node 14: KUNING (threshold), OFFLINE, last 51.8 cm, seq 200, rising 7.6 cm/min, MERAH in ~2.9 min
+  node 15: MERAH (threshold), OFFLINE, last 20.0 cm, seq 120
+  node 16: KUNING (threshold), OFFLINE, last 45.0 cm, seq 40
+  node 17: KUNING (threshold), OFFLINE, last 45.0 cm, seq 40
+  node 18: MERAH (threshold), online, last 25.0 cm, seq 276, rising 4.0 cm/min, MERAH in ~0.0 min
+canalguardd: stopped by signal 15
+E2E: ALL PASSED

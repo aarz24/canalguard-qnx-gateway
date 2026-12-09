@@ -13,6 +13,10 @@ if (-not (Test-Path -LiteralPath $cfg)) { & (Join-Path $PSScriptRoot 'vm-ssh-con
 $out = Join-Path $repo 'gateway\build\qnx-x86_64'
 $files = @(Get-ChildItem -LiteralPath $out -File | Where-Object { $_.Extension -eq '' } | ForEach-Object { $_.FullName })
 $files += Get-ChildItem -LiteralPath (Join-Path $repo 'gateway\test') -Filter '*.sh' | ForEach-Object { $_.FullName }
+# cg-cloud settings and CA bundle, if present locally (both gitignored)
+foreach ($extra in (Join-Path $repo 'gateway\cloud.conf'), (Join-Path $repo 'third_party\cacert.pem')) {
+    if (Test-Path -LiteralPath $extra) { $files += $extra }
+}
 if ($files.Count -eq 0) { throw "Nothing to deploy in $out. Run: make -C gateway qnx" }
 
 & ssh -F $cfg canalguard-vm 'mkdir -p /data/canalguard'

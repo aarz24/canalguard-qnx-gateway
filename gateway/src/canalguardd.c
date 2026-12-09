@@ -17,6 +17,8 @@
  *                             CRC-32, ranges) and hands it to cg-alert through a
  *                             lock-free ring buffer plus a pulse.
  *   cg-report  default (10)   Prints events and a latency summary every 10 s.
+ *   cg-resmgr  client's       Serves /dev/canalguard (resmgr.c); each request runs
+ *                             at the priority of the client that sent it.
  *   main       default (10)   Sets everything up, waits for SIGINT or SIGTERM,
  *                             prints the final summary.
  *
@@ -25,7 +27,8 @@
  * sendto() returning in cg-alert. A decision slower than the deadline (default
  * 10 ms) is a miss.
  *
- *   canalguardd [-p port] [-d deadline_us] [-N] [-v]
+ *   canalguardd [-p port] [-d deadline_us] [-r dir] [-N] [-v]
+ *     -r  resource manager directory (default /dev/canalguard)
  *     -N  no real-time priorities: every thread runs at the default priority
  *         (for comparison runs under load)
  *     -v  log every decision
@@ -91,7 +94,7 @@ typedef struct {
     uint32_t gap_ms;     /* EV_OFFLINE, EV_ONLINE: time since the previous packet */
     uint32_t latency_us;
     float    rise_cm_min;
-    float    eta_merah_s; /* < 0: not rising or unknown */
+    float    eta_merah_s; /* < 0: no clear rise yet */
     uint32_t addr;
     uint16_t port;
 } event_t;
