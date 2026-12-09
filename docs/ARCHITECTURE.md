@@ -19,19 +19,19 @@ From `pidin` on a freshly booted image:
 | `io-sock` (network stack, all threads) | 21, round-robin |
 | `sshd` and shells | 10, round-robin |
 
-This fixes the priority plan for the gateway:
+The gateway's priority plan follows from that:
 
 | Part | Scheduling | Priority |
 |---|---|---|
-| Alert-decision thread | SCHED_FIFO | 50 |
-| Packet-receive thread | SCHED_FIFO | 40 |
+| `cg-alert` thread (decisions) | SCHED_FIFO | 50 |
+| `cg-rx` thread (packet input) | SCHED_FIFO | 40 |
 | `io-sock` | round-robin | 21 (default) |
 | `cg-hog` CPU load for stress tests | SCHED_FIFO | 15, must stay below `io-sock` |
-| `cg-cloud` uploader, shells | default | 10 |
+| `cg-report` thread, `cg-cloud` uploader, shells | default | 10 |
 
-If a CPU hog ran at or above 21 on every core, `io-sock` could not deliver packets, and no
-priority inside the gateway could help. `cg-hog` will refuse to run at or above `io-sock`'s
-priority.
+Incoming packets are processed by `io-sock` at priority 21 before `cg-rx` sees them. If a CPU
+hog ran at or above 21 on every core, no priority inside the gateway could help, so `cg-hog`
+will refuse to run at or above `io-sock`'s priority.
 
 ## Data flow
 
@@ -45,20 +45,48 @@ The wire format is in `proto/canalguard_proto.h`: packed little-endian structs, 
 (zlib) over every byte before the CRC field, 52-byte telemetry and 32-byte command.
 `tools/cg_probe.py` is a second, independent implementation in Python used to cross-check it.
 
-## Current state
+## Gateway threads (`gateway/src/canalguardd.c`)
 
-- `canalguardd` (single-threaded): validates packets, keeps per-node state, decides with the
-  firmware's thresholds and hysteresis, replies to the sender. Duplicate or out-of-order
-  packets are answered but never change the level. A missing ultrasonic reading holds the
-  level (source `sensor-lost`).
-- `cg-sim` plays a sensor node; `gateway/test/e2e.sh` runs six scenarios on the target.
+| Thread | Scheduling | Blocks in | Job |
+|---|---|---|---|
+| `cg-alert` | SCHED_FIFO 50 | `MsgReceivePulse()` on a private channel | Decide the level, send the command, record the latency; every 500 ms, check which nodes went silent |
+| `cg-rx` | SCHED_FIFO 40 | `recvfrom()`, REPLY-blocked on `io-sock` | Stamp each packet with `ClockCycles()`, check size, magic, version, CRC-32 and ranges, hand it over |
+| `cg-report` | default (10) | `nanosleep()` | Print queued events, and a latency summary every 10 s |
+| main | default (10) | `sigwait()` | Setup; final summary on SIGINT or SIGTERM |
 
-### Results so far
+- **Hand-off from `cg-rx` to `cg-alert`:** a lock-free single-producer/single-consumer ring
+  (`gateway/src/spsc_ring.h`) plus a pulse (`MsgSendPulse()`). `cg-alert` drains the ring on
+  every pulse, so even a lost pulse only delays a packet until the next 500 ms tick.
+- **Fixed priority:** by default a QNX thread that receives a message or pulse takes on the
+  sender's priority. The alert channel is created with `_NTO_CHF_FIXED_PRIORITY`, so pulses
+  from the priority-40 `cg-rx` don't lower `cg-alert` below 50. The gateway checks this at run
+  time with `SchedGet()` and reports the priority it saw.
+- **Link check:** a kernel timer (`timer_create()` with `SIGEV_PULSE_INIT`) sends a pulse to the
+  same channel every 500 ms. A node with no valid packet for 10 s is reported OFFLINE (its level
+  is kept); its next packet brings it back ONLINE.
+- **No blocking I/O on the alert path:** `cg-alert` never prints or touches files and
+  terminals. Events go through a second lock-free ring to `cg-report`.
+- **Shared state:** the node table and the latency histogram (`gateway/src/latency.c`) are
+  protected by a mutex created with `PTHREAD_PRIO_INHERIT`.
+- **Memory:** `mlockall(MCL_CURRENT | MCL_FUTURE)`, so the alert path never page-faults.
+- **Latency** is measured from `recvfrom()` returning in `cg-rx` to `sendto()` returning in
+  `cg-alert`. A decision slower than the deadline (default 10 ms, `-d`) is a miss.
+- **`-N`** runs every thread at the default priority, for comparison runs under load.
 
-- Unit tests: 88 checks pass on the host (w64devkit GCC 16.2) and on QNX.
-- End-to-end on the target (gateway in VirtualBox fallback mode on top of Hyper-V, before
-  real-time threads): all six scenarios pass. Decision time max 48 us for valid packets,
-  987 us once during the corrupt-packet run. Round trip through `io-sock` on loopback averages
-  about 1 ms.
-- From Windows over the WiFi bridge (`tools/cg_probe.py 192.168.1.4`): replies decode
-  correctly, round trip 0.4 to 1.2 ms.
+## Results
+
+Measured 2026-12-09 with VirtualBox in its fallback mode on top of Hyper-V ("NEM", where every
+guest exit goes through the Windows hypervisor). To be re-measured with VT-x once Hyper-V is off.
+
+- **Unit tests:** 170 checks pass on the host (w64devkit GCC 16.2) and on QNX.
+- **`gateway/test/rt_check.sh`:** `pidin` shows `cg-alert` at `50f RECEIVE` and `cg-rx` at
+  `40f REPLY` (blocked on `io-sock`). A simulated node sending 1200 packets at 20 Hz got 1200
+  valid replies. Latency p50 60 us, p99 651 us, p99.9 1709 us, max 2191 us, 0 misses of the
+  10 ms deadline. `cg-alert`'s effective priority while handling pulses: 50.
+- **`gateway/test/e2e.sh`:** all seven scenarios pass. Node 7 was reported OFFLINE 10.2 s after
+  its last packet and back ONLINE when packets resumed after 11.1 s. 14 corrupted packets were
+  rejected (12 by CRC, 2 by version) and got no reply.
+- **Clock:** `ClockCycles()` runs at 2,113,466,753 per second; a 100 ms sleep measured 104.76 ms
+  by both `clock_gettime()` and `ClockCycles()`.
+- **From Windows over the WiFi bridge** (`tools/cg_probe.py 192.168.1.4`, single-threaded
+  gateway v1): replies decode correctly, round trip 0.4 to 1.2 ms.

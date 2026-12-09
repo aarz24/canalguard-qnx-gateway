@@ -4,16 +4,19 @@
 #   make qnx         cross-compile everything for QNX 8.0 x86_64 with qcc (load qnxsdp-env first)
 
 CFLAGS_COMMON := -std=gnu11 -O2 -Wall -Wextra -Werror -I../proto -Isrc
-CORE_SRCS     := src/alert_logic.c src/gateway_core.c
-TEST_SRCS     := test/test_main.c test/test_proto.c test/test_alert.c test/test_core.c $(CORE_SRCS)
+CORE_SRCS     := src/alert_logic.c src/gateway_core.c src/latency.c
+TEST_SRCS     := test/test_main.c test/test_proto.c test/test_alert.c test/test_core.c \
+                 test/test_latency.c test/test_ring.c $(CORE_SRCS)
 DEPS          := $(wildcard src/*.h) $(wildcard test/*.h) ../proto/canalguard_proto.h
 
-HOST_CC ?= gcc
+HOST_CC   ?= gcc
+HOST_LIBS := -lm -lpthread
 ifeq ($(OS),Windows_NT)
   EXE       := .exe
   HOST_DEFS := -D__USE_MINGW_ANSI_STDIO=1
 endif
 
+# On QNX, pthreads are part of libc; sockets are in libsocket.
 QNX_CC      ?= qcc
 QNX_VARIANT ?= gcc_ntox86_64
 QNX_OUT     := build/qnx-x86_64
@@ -27,7 +30,7 @@ host-test: build/host/cg_tests$(EXE)
 
 build/host/cg_tests$(EXE): $(TEST_SRCS) $(DEPS)
 	@mkdir -p $(@D)
-	$(HOST_CC) $(CFLAGS_COMMON) $(HOST_DEFS) -o $@ $(TEST_SRCS) -lm
+	$(HOST_CC) $(CFLAGS_COMMON) $(HOST_DEFS) -o $@ $(TEST_SRCS) $(HOST_LIBS)
 
 qnx: $(QNX_BINS)
 

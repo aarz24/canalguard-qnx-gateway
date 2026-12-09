@@ -3,7 +3,7 @@
  * checks every reply. Exits 0 when the levels the gateway chose match -e.
  *
  *   cg-sim [-H host] [-p port] [-s scenario] [-t period_ms] [-c corrupt_pct]
- *          [-g gap_ms] [-n node_id] [-r seed] [-e levels] [-q]
+ *          [-g gap_ms] [-n node_id] [-r seed] [-e levels] [-k steps] [-q]
  *
  * Scenarios (distance from the sensor down to the water):
  *   steady   80 cm with small noise                    expect 0
@@ -108,8 +108,9 @@ int main(int argc, char **argv)
     int gap_ms = 12000;
     int node_id = 1;
     int quiet = 0;
+    int steps_override = 0;
     int opt;
-    while ((opt = getopt(argc, argv, "H:p:s:t:c:g:n:r:e:q")) != -1) {
+    while ((opt = getopt(argc, argv, "H:p:s:t:c:g:n:r:e:k:q")) != -1) {
         switch (opt) {
         case 'H': host = optarg; break;
         case 'p': port = atoi(optarg); break;
@@ -120,10 +121,12 @@ int main(int argc, char **argv)
         case 'n': node_id = atoi(optarg); break;
         case 'r': rng_state = (uint32_t)strtoul(optarg, NULL, 0) | 1u; break;
         case 'e': expect = optarg; break;
+        case 'k': steps_override = atoi(optarg); break;
         case 'q': quiet = 1; break;
         default:
             fprintf(stderr, "usage: %s [-H host] [-p port] [-s steady|flood|recede|noisy|dropout] "
-                            "[-t period_ms] [-c corrupt_pct] [-g gap_ms] [-n node] [-r seed] [-e 0,1,2] [-q]\n",
+                            "[-t period_ms] [-c corrupt_pct] [-g gap_ms] [-n node] [-r seed] [-e 0,1,2] "
+                            "[-k steps] [-q]\n",
                     argv[0]);
             return 2;
         }
@@ -136,6 +139,8 @@ int main(int argc, char **argv)
         fprintf(stderr, "unknown scenario '%s'\n", scenario);
         return 2;
     }
+    if (steps_override > 0)
+        steps = steps_override; /* same shape, stretched over more steps */
 
     int fd = socket(AF_INET, SOCK_DGRAM, 0);
     struct sockaddr_in gw;

@@ -41,6 +41,7 @@ int cg_node_on_telemetry(cg_node_t *n, const cg_telemetry_t *t, uint64_t now_ms,
         n->stale++;
     }
     n->last_rx_ms = now_ms;
+    n->online = 1; /* any valid packet, new or not, proves the link works */
 
     memset(cmd, 0, sizeof *cmd);
     cmd->node_id = n->node_id;
@@ -51,6 +52,16 @@ int cg_node_on_telemetry(cg_node_t *n, const cg_telemetry_t *t, uint64_t now_ms,
     cmd->rise_cm_min = 0.0f;
     cmd->eta_merah_s = -1.0f;
     return fresh;
+}
+
+int cg_node_check_link(cg_node_t *n, uint64_t now_ms)
+{
+    if (!n->online)
+        return 0;
+    if (now_ms < n->last_rx_ms || now_ms - n->last_rx_ms < CG_LINK_TIMEOUT_MS)
+        return 0;
+    n->online = 0;
+    return 1;
 }
 
 const char *cg_level_name(uint8_t level)

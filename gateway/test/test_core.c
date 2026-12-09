@@ -103,6 +103,53 @@ static void command_survives_the_wire(void)
     CHECK_EQ(out.decision_us, 42);
 }
 
+static void silent_node_goes_offline_once_and_comes_back(void)
+{
+    cg_node_t n;
+    cg_command_t c;
+    cg_node_init(&n, 1);
+    CHECK_EQ(n.online, 0);
+    cg_telemetry_t t = reading(1, 3000, 45.0f);
+    cg_node_on_telemetry(&n, &t, 1000, &c);
+    CHECK_EQ(n.online, 1);
+
+    CHECK_EQ(cg_node_check_link(&n, 1000 + CG_LINK_TIMEOUT_MS - 1), 0);
+    CHECK_EQ(n.online, 1);
+    CHECK_EQ(cg_node_check_link(&n, 1000 + CG_LINK_TIMEOUT_MS), 1);
+    CHECK_EQ(n.online, 0);
+    CHECK_EQ(n.level, CG_LEVEL_KUNING);                                   /* level kept while offline */
+    CHECK_EQ(cg_node_check_link(&n, 1000 + CG_LINK_TIMEOUT_MS + 500), 0); /* reported only once */
+
+    cg_telemetry_t back = reading(2, 16000, 45.0f);
+    cg_node_on_telemetry(&n, &back, 15000, &c);
+    CHECK_EQ(n.online, 1);
+    CHECK_EQ(cg_node_check_link(&n, 15000 + 1000), 0);
+}
+
+static void link_check_ignores_unknown_nodes_and_clock_steps(void)
+{
+    cg_node_t n;
+    cg_command_t c;
+    cg_node_init(&n, 1);
+    CHECK_EQ(cg_node_check_link(&n, 50000), 0); /* never heard from: nothing to report */
+    cg_telemetry_t t = reading(1, 3000, 80.0f);
+    cg_node_on_telemetry(&n, &t, 20000, &c);
+    CHECK_EQ(cg_node_check_link(&n, 19000), 0); /* clock reads earlier than the packet */
+    CHECK_EQ(n.online, 1);
+}
+
+static void duplicate_packet_still_counts_as_link_alive(void)
+{
+    cg_node_t n;
+    cg_command_t c;
+    cg_node_init(&n, 1);
+    cg_telemetry_t t = reading(5, 15000, 80.0f);
+    cg_node_on_telemetry(&n, &t, 1000, &c);
+    cg_node_on_telemetry(&n, &t, 9000, &c); /* same seq again, 8 s later */
+    CHECK_EQ(cg_node_check_link(&n, 1000 + CG_LINK_TIMEOUT_MS), 0);
+    CHECK_EQ(n.online, 1);
+}
+
 void test_core_all(void)
 {
     RUN(first_reading_sets_level_and_command);
@@ -110,4 +157,7 @@ void test_core_all(void)
     RUN(node_reboot_is_detected);
     RUN(missing_ultrasonic_reading_holds_level);
     RUN(command_survives_the_wire);
+    RUN(silent_node_goes_offline_once_and_comes_back);
+    RUN(link_check_ignores_unknown_nodes_and_clock_steps);
+    RUN(duplicate_packet_still_counts_as_link_alive);
 }

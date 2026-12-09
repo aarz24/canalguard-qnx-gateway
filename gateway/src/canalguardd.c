@@ -1,188 +1,593 @@
 /*
  * canalguardd - CanalGuard flood-alert gateway for QNX 8.0.
  *
- * Receives cg_telemetry_t packets from sensor nodes on UDP port 5005, decides
- * the alert level per node and replies with a cg_command_t to the sender.
- * This is the single-threaded version; real-time threads come next.
+ * Sensor nodes send cg_telemetry_t packets to UDP port 5005. For every valid
+ * packet the gateway decides the node's alert level and replies to the sender
+ * with a cg_command_t.
  *
- *   canalguardd [-p port] [-v]
+ * Threads, with the default real-time setup:
+ *   cg-alert   SCHED_FIFO 50  Waits on a private QNX channel created with
+ *                             _NTO_CHF_FIXED_PRIORITY for two kinds of pulses:
+ *                             "packet" pulses from cg-rx and a 500 ms timer pulse
+ *                             (timer_create) for the link check. Decides, sends the
+ *                             command, records the latency. Never prints or waits
+ *                             on file or terminal I/O.
+ *   cg-rx      SCHED_FIFO 40  Blocks in recvfrom(), stamps each packet with
+ *                             ClockCycles(), validates it (size, magic, version,
+ *                             CRC-32, ranges) and hands it to cg-alert through a
+ *                             lock-free ring buffer plus a pulse.
+ *   cg-report  default (10)   Prints events and a latency summary every 10 s.
+ *   main       default (10)   Sets everything up, waits for SIGINT or SIGTERM,
+ *                             prints the final summary.
+ *
+ * Latency is measured from recvfrom() returning in cg-rx to sendto() returning
+ * in cg-alert. A decision slower than the deadline (default 10 ms) is a miss.
+ *
+ *   canalguardd [-p port] [-d deadline_us] [-N] [-v]
+ *     -N  no real-time priorities: every thread runs at the default priority
+ *         (for comparison runs under load)
+ *     -v  log every decision
  */
 #include <arpa/inet.h>
 #include <errno.h>
+#include <inttypes.h>
 #include <netinet/in.h>
-#include <poll.h>
+#include <pthread.h>
+#include <sched.h>
 #include <signal.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
+#include <sys/neutrino.h>
 #include <sys/socket.h>
+#include <sys/syspage.h>
 #include <time.h>
 #include <unistd.h>
 
 #include "canalguard_proto.h"
 #include "gateway_core.h"
+#include "latency.h"
+#include "spsc_ring.h"
 
-#define MAX_NODES       8
-#define REPORT_EVERY_NS (10ull * 1000000000ull)
+#define MAX_NODES           8
+#define PRIO_ALERT          50
+#define PRIO_RX             40
+#define PULSE_PACKET        (_PULSE_CODE_MINAVAIL + 1)
+#define PULSE_TICK          (_PULSE_CODE_MINAVAIL + 2)
+#define TICK_MS             500
+#define REPORT_EVERY_MS     10000
+#define DEFAULT_DEADLINE_US 10000u
 
-static volatile sig_atomic_t g_stop;
+/* cg-rx -> cg-alert */
+typedef struct {
+    cg_telemetry_t t;
+    uint64_t       rx_cycles; /* ClockCycles() when recvfrom() returned */
+    uint32_t       addr;      /* sender, network byte order */
+    uint16_t       port;      /* sender, network byte order */
+} rx_item_t;
 
-static void on_signal(int sig)
-{
-    (void)sig;
-    g_stop = 1;
-}
+CG_DEFINE_RING(rx_ring, rx_item_t, 64)
 
-static uint64_t mono_ns(void)
+/* cg-alert -> cg-report: things worth printing, queued so cg-alert never blocks on output */
+enum { EV_NEW_NODE, EV_LEVEL, EV_OFFLINE, EV_ONLINE, EV_DECISION };
+
+typedef struct {
+    uint8_t  kind;
+    uint8_t  node_id;
+    uint8_t  from_level;
+    uint8_t  to_level;
+    uint8_t  source;
+    float    distance_cm;
+    uint32_t seq;
+    uint32_t gap_ms;     /* EV_OFFLINE, EV_ONLINE: time since the previous packet */
+    uint32_t latency_us;
+    uint32_t addr;
+    uint16_t port;
+} event_t;
+
+CG_DEFINE_RING(ev_ring, event_t, 256)
+
+typedef struct {
+    uint64_t packets;     /* valid packets handled */
+    uint64_t stale;       /* duplicate or out-of-order packets */
+    uint64_t replies;
+    uint64_t send_errors;
+    uint64_t table_full;  /* packets from a node beyond MAX_NODES */
+} alert_stats_t;
+
+/* Written by cg-alert, read by cg-report and main. */
+static struct {
+    pthread_mutex_t lock; /* priority-inheritance mutex */
+    cg_node_t       node[MAX_NODES];
+    int             node_count;
+    alert_stats_t   st;
+    cg_lat_t        total;
+    cg_lat_t        window;        /* since the last 10 s report */
+    int             alert_curprio; /* cg-alert's effective priority while it handled a packet */
+} S;
+
+/* Written by cg-rx only. */
+static _Atomic uint64_t g_bad[CG_ERR_RANGE + 1];
+static _Atomic uint64_t g_rx_overflow, g_pulse_errors, g_recv_errors;
+/* Written by cg-alert only. */
+static _Atomic uint64_t g_ev_dropped;
+
+static atomic_int g_stop;
+static rx_ring_t  g_rx;
+static ev_ring_t  g_ev;
+static int        g_fd = -1, g_chid = -1, g_coid = -1;
+static uint64_t   g_cps; /* ClockCycles() per second */
+static uint32_t   g_deadline_us = DEFAULT_DEADLINE_US;
+static int        g_no_rt, g_verbose;
+
+static uint64_t mono_ms(void)
 {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+    return (uint64_t)ts.tv_sec * 1000u + (uint64_t)ts.tv_nsec / 1000000u;
 }
 
-typedef struct {
-    uint64_t ok;
-    uint64_t bad[CG_ERR_RANGE + 1]; /* indexed by CG_ERR_* */
-    uint64_t stale;
-    uint64_t replies;
-    uint64_t send_errors;
-    uint64_t table_full;
-    uint32_t max_decision_us;
-} stats_t;
-
-static cg_node_t *find_node(cg_node_t *nodes, int *count, uint8_t id)
+static uint32_t cycles_to_us(uint64_t start, uint64_t end)
 {
-    for (int i = 0; i < *count; i++)
-        if (nodes[i].node_id == id)
-            return &nodes[i];
-    if (*count == MAX_NODES)
+    if (end <= start)
+        return 0;
+    uint64_t d = end - start;
+    if (d > UINT64_MAX / 1000000u)
+        return UINT32_MAX;
+    uint64_t us = d * 1000000u / g_cps;
+    return us > UINT32_MAX ? UINT32_MAX : (uint32_t)us;
+}
+
+static const char *ip_str(uint32_t addr, char *buf, size_t len)
+{
+    struct in_addr a;
+    a.s_addr = addr;
+    return inet_ntop(AF_INET, &a, buf, (socklen_t)len) ? buf : "?";
+}
+
+/* ---- cg-alert --------------------------------------------------------- */
+
+static void push_event(const event_t *e)
+{
+    if (!ev_ring_push(&g_ev, e))
+        atomic_fetch_add_explicit(&g_ev_dropped, 1, memory_order_relaxed);
+}
+
+/* Caller holds S.lock. */
+static cg_node_t *find_node(uint8_t id, int *created)
+{
+    *created = 0;
+    for (int i = 0; i < S.node_count; i++)
+        if (S.node[i].node_id == id)
+            return &S.node[i];
+    if (S.node_count == MAX_NODES)
         return NULL;
-    cg_node_init(&nodes[*count], id);
-    return &nodes[(*count)++];
+    cg_node_init(&S.node[S.node_count], id);
+    *created = 1;
+    return &S.node[S.node_count++];
 }
 
-static void report(const stats_t *s, const cg_node_t *nodes, int count)
+static void handle_packet(const rx_item_t *it)
 {
-    uint64_t bad = 0;
-    for (int i = 1; i <= CG_ERR_RANGE; i++)
-        bad += s->bad[i];
-    printf("stats: ok=%llu bad=%llu (size=%llu magic=%llu version=%llu crc=%llu range=%llu) "
-           "stale=%llu replies=%llu send_err=%llu max_decision=%u us\n",
-           (unsigned long long)s->ok, (unsigned long long)bad,
-           (unsigned long long)s->bad[CG_ERR_SIZE], (unsigned long long)s->bad[CG_ERR_MAGIC],
-           (unsigned long long)s->bad[CG_ERR_VERSION], (unsigned long long)s->bad[CG_ERR_CRC],
-           (unsigned long long)s->bad[CG_ERR_RANGE], (unsigned long long)s->stale,
-           (unsigned long long)s->replies, (unsigned long long)s->send_errors, s->max_decision_us);
+    static int prio_checked;
+    int curprio = 0;
+    if (!prio_checked) {
+        /* Confirms the channel flag works: receiving a pulse from the priority-40
+         * rx thread must not lower this thread below its own priority. */
+        struct sched_param sp;
+        if (SchedGet(0, 0, &sp) != -1)
+            curprio = sp.sched_curpriority;
+        prio_checked = 1;
+    }
+
+    uint64_t now = mono_ms();
+    cg_command_t cmd;
+    int created, came_back = 0;
+    uint32_t gap_ms = 0;
+    uint8_t before, after, source;
+
+    pthread_mutex_lock(&S.lock);
+    if (curprio)
+        S.alert_curprio = curprio;
+    cg_node_t *n = find_node(it->t.node_id, &created);
+    if (!n) {
+        S.st.table_full++;
+        pthread_mutex_unlock(&S.lock);
+        return;
+    }
+    if (!created && !n->online) {
+        came_back = 1;
+        gap_ms = (uint32_t)(now - n->last_rx_ms);
+    }
+    before = n->level;
+    if (!cg_node_on_telemetry(n, &it->t, now, &cmd))
+        S.st.stale++;
+    S.st.packets++;
+    after = n->level;
+    source = n->source;
+    pthread_mutex_unlock(&S.lock);
+
+    /* The deadline-critical part: finish the command and send it. */
+    cmd.decision_us = cycles_to_us(it->rx_cycles, ClockCycles());
+    cg_command_seal(&cmd);
+    struct sockaddr_in to;
+    memset(&to, 0, sizeof to);
+    to.sin_family = AF_INET;
+    to.sin_addr.s_addr = it->addr;
+    to.sin_port = it->port;
+    ssize_t sent = sendto(g_fd, &cmd, sizeof cmd, 0, (struct sockaddr *)&to, sizeof to);
+    uint32_t latency = cycles_to_us(it->rx_cycles, ClockCycles());
+
+    pthread_mutex_lock(&S.lock);
+    if (sent == (ssize_t)sizeof cmd)
+        S.st.replies++;
+    else
+        S.st.send_errors++;
+    cg_lat_add(&S.total, latency);
+    cg_lat_add(&S.window, latency);
+    pthread_mutex_unlock(&S.lock);
+
+    /* Everything below only queues text for cg-report. */
+    event_t e;
+    memset(&e, 0, sizeof e);
+    e.node_id = it->t.node_id;
+    e.from_level = before;
+    e.to_level = after;
+    e.source = source;
+    e.distance_cm = it->t.distance_cm;
+    e.seq = it->t.seq;
+    e.latency_us = latency;
+    e.addr = it->addr;
+    e.port = it->port;
+    if (created) {
+        e.kind = EV_NEW_NODE;
+        push_event(&e);
+    } else if (came_back) {
+        e.kind = EV_ONLINE;
+        e.gap_ms = gap_ms;
+        push_event(&e);
+    }
+    if (after != before) {
+        e.kind = EV_LEVEL;
+        push_event(&e);
+    } else if (g_verbose) {
+        e.kind = EV_DECISION;
+        push_event(&e);
+    }
+}
+
+static void handle_tick(void)
+{
+    event_t ev[MAX_NODES];
+    int count = 0;
+    uint64_t now = mono_ms();
+
+    pthread_mutex_lock(&S.lock);
+    for (int i = 0; i < S.node_count; i++) {
+        cg_node_t *n = &S.node[i];
+        if (cg_node_check_link(n, now)) {
+            memset(&ev[count], 0, sizeof ev[count]);
+            ev[count].kind = EV_OFFLINE;
+            ev[count].node_id = n->node_id;
+            ev[count].to_level = n->level;
+            ev[count].gap_ms = (uint32_t)(now - n->last_rx_ms);
+            count++;
+        }
+    }
+    pthread_mutex_unlock(&S.lock);
     for (int i = 0; i < count; i++)
-        printf("  node %u: %s (%s) last distance %.1f cm, seq %u\n", nodes[i].node_id,
-               cg_level_name(nodes[i].level), cg_source_name(nodes[i].source),
+        push_event(&ev[i]);
+}
+
+static void *alert_main(void *arg)
+{
+    (void)arg;
+    for (;;) {
+        struct _pulse p;
+        if (MsgReceivePulse(g_chid, &p, sizeof p, NULL) == -1)
+            continue; /* EINTR; signals are blocked in this thread anyway */
+        /* Drain on every pulse: if a packet pulse were ever lost, the next pulse
+         * (at the latest the 500 ms tick) still picks the packet up. */
+        rx_item_t it;
+        while (rx_ring_pop(&g_rx, &it))
+            handle_packet(&it);
+        if (p.code == PULSE_TICK)
+            handle_tick();
+    }
+    return NULL;
+}
+
+/* ---- cg-rx ------------------------------------------------------------ */
+
+static void *rx_main(void *arg)
+{
+    (void)arg;
+    for (;;) {
+        unsigned char buf[256];
+        struct sockaddr_in from;
+        socklen_t from_len = sizeof from;
+        ssize_t len = recvfrom(g_fd, buf, sizeof buf, 0, (struct sockaddr *)&from, &from_len);
+        uint64_t stamp = ClockCycles();
+        if (len < 0) {
+            if (errno != EINTR) {
+                atomic_fetch_add_explicit(&g_recv_errors, 1, memory_order_relaxed);
+                usleep(100000); /* don't spin at priority 40 on a broken socket */
+            }
+            continue;
+        }
+        rx_item_t it;
+        int rc = cg_telemetry_check(buf, (size_t)len, &it.t);
+        if (rc != CG_OK) {
+            atomic_fetch_add_explicit(&g_bad[rc], 1, memory_order_relaxed);
+            continue;
+        }
+        it.rx_cycles = stamp;
+        it.addr = from.sin_addr.s_addr;
+        it.port = from.sin_port;
+        if (!rx_ring_push(&g_rx, &it)) {
+            atomic_fetch_add_explicit(&g_rx_overflow, 1, memory_order_relaxed);
+            continue;
+        }
+        if (MsgSendPulse(g_coid, -1, PULSE_PACKET, 0) == -1)
+            atomic_fetch_add_explicit(&g_pulse_errors, 1, memory_order_relaxed);
+    }
+    return NULL;
+}
+
+/* ---- cg-report and main (default priority, allowed to block) ----------- */
+
+static void print_event(const event_t *e)
+{
+    char ip[INET_ADDRSTRLEN];
+    switch (e->kind) {
+    case EV_NEW_NODE:
+        printf("node %u: first packet, from %s:%u\n", e->node_id, ip_str(e->addr, ip, sizeof ip), ntohs(e->port));
+        break;
+    case EV_LEVEL:
+        printf("node %u: %s -> %s at %.1f cm (%s), decided and sent in %u us\n", e->node_id,
+               cg_level_name(e->from_level), cg_level_name(e->to_level), (double)e->distance_cm,
+               cg_source_name(e->source), e->latency_us);
+        break;
+    case EV_OFFLINE:
+        printf("node %u: OFFLINE after %.1f s without telemetry (level %s kept)\n", e->node_id,
+               e->gap_ms / 1000.0, cg_level_name(e->to_level));
+        break;
+    case EV_ONLINE:
+        printf("node %u: back ONLINE after %.1f s of silence\n", e->node_id, e->gap_ms / 1000.0);
+        break;
+    case EV_DECISION:
+        printf("node %u seq %u: %.1f cm -> %s, %u us\n", e->node_id, e->seq, (double)e->distance_cm,
+               cg_level_name(e->to_level), e->latency_us);
+        break;
+    default:
+        break;
+    }
+}
+
+static void drain_events(void)
+{
+    event_t e;
+    while (ev_ring_pop(&g_ev, &e))
+        print_event(&e);
+}
+
+static uint64_t bad_packets(void)
+{
+    uint64_t sum = 0;
+    for (int i = 1; i <= CG_ERR_RANGE; i++)
+        sum += atomic_load_explicit(&g_bad[i], memory_order_relaxed);
+    return sum;
+}
+
+static void print_latency(const char *label, const cg_lat_t *l)
+{
+    printf("%s: %" PRIu64 " decisions | latency p50 %u us, p99 %u us, p99.9 %u us, max %u us, mean %u us"
+           " | misses %" PRIu64 " (deadline %u us)\n",
+           label, l->count, cg_lat_percentile(l, 500), cg_lat_percentile(l, 990), cg_lat_percentile(l, 999),
+           l->max_us, cg_lat_mean(l), l->misses, l->deadline_us);
+}
+
+/* final = 0: last 10 s window (and start a new one); final = 1: whole run. */
+static void report(int final)
+{
+    static cg_lat_t lat;
+    static cg_node_t nodes[MAX_NODES];
+    alert_stats_t st;
+    int count, prio;
+
+    pthread_mutex_lock(&S.lock);
+    if (final) {
+        lat = S.total;
+    } else {
+        lat = S.window;
+        cg_lat_init(&S.window, g_deadline_us);
+    }
+    st = S.st;
+    count = S.node_count;
+    memcpy(nodes, S.node, sizeof nodes[0] * (size_t)count);
+    prio = S.alert_curprio;
+    pthread_mutex_unlock(&S.lock);
+
+    print_latency(final ? "final" : "last 10 s", &lat);
+    printf("  packets: %" PRIu64 " valid, %" PRIu64 " stale, %" PRIu64 " rejected (size %" PRIu64 ", magic %" PRIu64
+           ", version %" PRIu64 ", crc %" PRIu64 ", range %" PRIu64 ") | replies %" PRIu64 ", send errors %" PRIu64
+           " | ring overflow %" PRIu64 ", pulse errors %" PRIu64 ", dropped log lines %" PRIu64 "\n",
+           st.packets, st.stale, bad_packets(), atomic_load(&g_bad[CG_ERR_SIZE]), atomic_load(&g_bad[CG_ERR_MAGIC]),
+           atomic_load(&g_bad[CG_ERR_VERSION]), atomic_load(&g_bad[CG_ERR_CRC]), atomic_load(&g_bad[CG_ERR_RANGE]),
+           st.replies, st.send_errors, atomic_load(&g_rx_overflow), atomic_load(&g_pulse_errors),
+           atomic_load(&g_ev_dropped));
+    if (prio)
+        printf("  cg-alert effective priority while handling packets: %d\n", prio);
+    for (int i = 0; i < count; i++)
+        printf("  node %u: %s (%s), %s, last %.1f cm, seq %u\n", nodes[i].node_id, cg_level_name(nodes[i].level),
+               cg_source_name(nodes[i].source), nodes[i].online ? "online" : "OFFLINE",
                (double)nodes[i].last.distance_cm, nodes[i].last.seq);
+}
+
+static void *report_main(void *arg)
+{
+    (void)arg;
+    uint64_t next = mono_ms() + REPORT_EVERY_MS;
+    while (!atomic_load(&g_stop)) {
+        struct timespec ts = { 0, 200 * 1000000L };
+        nanosleep(&ts, NULL);
+        drain_events();
+        if (mono_ms() >= next) {
+            next += REPORT_EVERY_MS;
+            report(0);
+        }
+    }
+    return NULL;
+}
+
+static pthread_t start_thread(void *(*fn)(void *), int prio, const char *name)
+{
+    pthread_attr_t a;
+    pthread_t t;
+    pthread_attr_init(&a);
+    if (prio > 0) {
+        struct sched_param sp;
+        memset(&sp, 0, sizeof sp);
+        sp.sched_priority = prio;
+        pthread_attr_setinheritsched(&a, PTHREAD_EXPLICIT_SCHED);
+        pthread_attr_setschedpolicy(&a, SCHED_FIFO);
+        pthread_attr_setschedparam(&a, &sp);
+    }
+    int rc = pthread_create(&t, &a, fn, NULL);
+    pthread_attr_destroy(&a);
+    if (rc != 0) {
+        fprintf(stderr, "canalguardd: can't start %s: %s\n", name, strerror(rc));
+        exit(1);
+    }
+    pthread_setname_np(t, name);
+    return t;
 }
 
 int main(int argc, char **argv)
 {
     int port = (int)CG_PORT_GATEWAY;
-    int verbose = 0;
     int opt;
-    while ((opt = getopt(argc, argv, "p:v")) != -1) {
+    while ((opt = getopt(argc, argv, "p:d:Nv")) != -1) {
         switch (opt) {
         case 'p': port = atoi(optarg); break;
-        case 'v': verbose = 1; break;
+        case 'd': g_deadline_us = (uint32_t)strtoul(optarg, NULL, 10); break;
+        case 'N': g_no_rt = 1; break;
+        case 'v': g_verbose = 1; break;
         default:
-            fprintf(stderr, "usage: %s [-p port] [-v]\n", argv[0]);
+            fprintf(stderr, "usage: %s [-p port] [-d deadline_us] [-N] [-v]\n", argv[0]);
             return 2;
         }
     }
     setvbuf(stdout, NULL, _IOLBF, 0);
 
-    struct sigaction sa;
-    memset(&sa, 0, sizeof sa);
-    sa.sa_handler = on_signal;
-    sigaction(SIGINT, &sa, NULL);
-    sigaction(SIGTERM, &sa, NULL);
+    /* Only main handles SIGINT and SIGTERM (sigwait); the threads inherit this mask. */
+    sigset_t sigs;
+    sigemptyset(&sigs);
+    sigaddset(&sigs, SIGINT);
+    sigaddset(&sigs, SIGTERM);
+    pthread_sigmask(SIG_BLOCK, &sigs, NULL);
 
-    int fd = socket(AF_INET, SOCK_DGRAM, 0);
-    if (fd < 0) {
+    /* Lock all memory now and in the future: no page faults on the alert path. */
+    int locked = (mlockall(MCL_CURRENT | MCL_FUTURE) == 0);
+
+    g_cps = SYSPAGE_ENTRY(qtime)->cycles_per_sec;
+    struct timespec a, b, nap = { 0, 100 * 1000000L };
+    clock_gettime(CLOCK_MONOTONIC, &a);
+    uint64_t c0 = ClockCycles();
+    nanosleep(&nap, NULL);
+    uint64_t c1 = ClockCycles();
+    clock_gettime(CLOCK_MONOTONIC, &b);
+    double ms_clock = (double)(b.tv_sec - a.tv_sec) * 1e3 + (double)(b.tv_nsec - a.tv_nsec) / 1e6;
+    double ms_cycles = (double)(c1 - c0) * 1e3 / (double)g_cps;
+
+    g_fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (g_fd < 0) {
         perror("socket");
         return 1;
     }
-    int on = 1;
-    setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);
     struct sockaddr_in addr;
     memset(&addr, 0, sizeof addr);
     addr.sin_family = AF_INET;
     addr.sin_port = htons((uint16_t)port);
     addr.sin_addr.s_addr = htonl(INADDR_ANY);
-    if (bind(fd, (struct sockaddr *)&addr, sizeof addr) < 0) {
+    if (bind(g_fd, (struct sockaddr *)&addr, sizeof addr) < 0) {
         perror("bind");
         return 1;
     }
-    printf("canalguardd: listening on UDP port %d\n", port);
 
-    cg_node_t nodes[MAX_NODES];
-    int node_count = 0;
-    stats_t st;
-    memset(&st, 0, sizeof st);
-    uint64_t next_report = mono_ns() + REPORT_EVERY_NS;
-
-    while (!g_stop) {
-        struct pollfd pfd = { .fd = fd, .events = POLLIN, .revents = 0 };
-        int r = poll(&pfd, 1, 1000);
-        if (r > 0 && (pfd.revents & POLLIN)) {
-            unsigned char buf[256];
-            struct sockaddr_in from;
-            socklen_t from_len = sizeof from;
-            ssize_t len = recvfrom(fd, buf, sizeof buf, 0, (struct sockaddr *)&from, &from_len);
-            uint64_t t_rx = mono_ns();
-            if (len < 0) {
-                if (errno != EINTR)
-                    perror("recvfrom");
-                continue;
-            }
-            cg_telemetry_t t;
-            int rc = cg_telemetry_check(buf, (size_t)len, &t);
-            if (rc != CG_OK) {
-                st.bad[rc]++;
-                if (verbose)
-                    printf("rejected %zd bytes from %s: error %d\n", len, inet_ntoa(from.sin_addr), rc);
-                continue;
-            }
-            st.ok++;
-            cg_node_t *node = find_node(nodes, &node_count, t.node_id);
-            if (!node) {
-                st.table_full++;
-                continue;
-            }
-            uint8_t before = node->level;
-            cg_command_t cmd;
-            if (!cg_node_on_telemetry(node, &t, t_rx / 1000000ull, &cmd))
-                st.stale++;
-            cmd.decision_us = (uint32_t)((mono_ns() - t_rx) / 1000ull);
-            cg_command_seal(&cmd);
-            if (sendto(fd, &cmd, sizeof cmd, 0, (struct sockaddr *)&from, from_len) == (ssize_t)sizeof cmd)
-                st.replies++;
-            else
-                st.send_errors++;
-            if (cmd.decision_us > st.max_decision_us)
-                st.max_decision_us = cmd.decision_us;
-            if (node->level != before)
-                printf("node %u: %s -> %s at %.1f cm (%s:%u)\n", node->node_id, cg_level_name(before),
-                       cg_level_name(node->level), (double)t.distance_cm, inet_ntoa(from.sin_addr),
-                       ntohs(from.sin_port));
-            else if (verbose)
-                printf("node %u seq %u %.1f cm -> %s, %u us\n", t.node_id, t.seq, (double)t.distance_cm,
-                       cg_level_name(cmd.level), cmd.decision_us);
-        } else if (r < 0 && errno != EINTR) {
-            perror("poll");
-            break;
-        }
-        if (mono_ns() >= next_report) {
-            report(&st, nodes, node_count);
-            next_report += REPORT_EVERY_NS;
-        }
+    /* Private: no other process may attach. Fixed priority: receiving a pulse never
+     * changes the receiving thread's priority. */
+    g_chid = ChannelCreate(_NTO_CHF_FIXED_PRIORITY | _NTO_CHF_PRIVATE);
+    if (g_chid == -1) {
+        perror("ChannelCreate");
+        return 1;
     }
-    close(fd);
-    report(&st, nodes, node_count);
-    printf("canalguardd: stopped\n");
+    g_coid = ConnectAttach(0, 0, g_chid, _NTO_SIDE_CHANNEL, 0);
+    if (g_coid == -1) {
+        perror("ConnectAttach");
+        return 1;
+    }
+
+    pthread_mutexattr_t ma;
+    pthread_mutexattr_init(&ma);
+    int pi_rc = pthread_mutexattr_setprotocol(&ma, PTHREAD_PRIO_INHERIT);
+    int mx_rc = pthread_mutex_init(&S.lock, &ma);
+    pthread_mutexattr_destroy(&ma);
+    if (mx_rc != 0) {
+        fprintf(stderr, "pthread_mutex_init: %s\n", strerror(mx_rc));
+        return 1;
+    }
+    cg_lat_init(&S.total, g_deadline_us);
+    cg_lat_init(&S.window, g_deadline_us);
+    rx_ring_init(&g_rx);
+    ev_ring_init(&g_ev);
+
+    struct sched_param mine;
+    int policy;
+    pthread_getschedparam(pthread_self(), &policy, &mine);
+    int base_prio = mine.sched_priority;
+
+    pthread_t alert_t = start_thread(alert_main, g_no_rt ? 0 : PRIO_ALERT, "cg-alert");
+    pthread_t rx_t = start_thread(rx_main, g_no_rt ? 0 : PRIO_RX, "cg-rx");
+    pthread_t report_t = start_thread(report_main, 0, "cg-report");
+
+    /* Kernel timer that delivers a pulse to the alert channel every TICK_MS. */
+    struct sigevent ev;
+    SIGEV_PULSE_INIT(&ev, g_coid, g_no_rt ? base_prio : PRIO_ALERT, PULSE_TICK, 0);
+    timer_t timer;
+    if (timer_create(CLOCK_MONOTONIC, &ev, &timer) == -1) {
+        perror("timer_create");
+        return 1;
+    }
+    struct itimerspec its;
+    memset(&its, 0, sizeof its);
+    its.it_value.tv_nsec = TICK_MS * 1000000L;
+    its.it_interval = its.it_value;
+    if (timer_settime(timer, 0, &its, NULL) == -1) {
+        perror("timer_settime");
+        return 1;
+    }
+
+    printf("canalguardd: CanalGuard gateway on UDP port %d, decision deadline %u us\n", port, g_deadline_us);
+    if (g_no_rt)
+        printf("  real-time priorities OFF (-N): all threads at priority %d\n", base_prio);
+    else
+        printf("  threads: cg-alert SCHED_FIFO %d (tid %d), cg-rx SCHED_FIFO %d (tid %d), cg-report priority %d (tid %d)\n",
+               PRIO_ALERT, (int)alert_t, PRIO_RX, (int)rx_t, base_prio, (int)report_t);
+    printf("  alert channel: private, fixed priority; link check every %d ms by timer pulse\n", TICK_MS);
+    printf("  shared state: mutex with %s; memory locked: %s\n",
+           pi_rc == 0 ? "priority inheritance" : "default protocol", locked ? "yes" : "no");
+    printf("  ClockCycles: %" PRIu64 " per second; 100 ms sleep measured %.2f ms (clock_gettime), %.2f ms (ClockCycles)\n",
+           g_cps, ms_clock, ms_cycles);
+
+    int sig = 0;
+    sigwait(&sigs, &sig);
+    atomic_store(&g_stop, 1);
+    pthread_join(report_t, NULL);
+    drain_events();
+    report(1);
+    printf("canalguardd: stopped by signal %d\n", sig);
     return 0;
 }
