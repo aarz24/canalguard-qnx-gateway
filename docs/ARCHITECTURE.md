@@ -91,6 +91,26 @@ guest exit goes through the Windows hypervisor). To be re-measured with VT-x onc
 - **From Windows over the WiFi bridge** (`tools/cg_probe.py 192.168.1.4`, single-threaded
   gateway v1): replies decode correctly, round trip 0.4 to 1.2 ms.
 
+### With the real sensor node (2026-12-10 01:10)
+
+ESP32 sensor node (firmware v2, `firmware/sensor_node`) on the home WiFi at 192.168.1.5, gateway
+VM bridged to the same WiFi at 192.168.1.4. Every 3 s cycle got a reply: decision time in the
+command 43 to 116 us, gateway-measured `recvfrom()` to `sendto()` 350 to 500 us, round trip
+seen by the node 8 to 40 ms (over WiFi). The node runs in `mode GATEWAY` and drives the 3-color
+display through ESP-NOW.
+
+## Network setup notes
+
+- **Same WiFi band.** The home router (ZTE F670L) did not pass traffic between its 2.4 GHz and
+  5 GHz clients, and the ESP32 only has 2.4 GHz. The PC running the VM is therefore set to
+  2.4 GHz only (Intel adapter setting "802.11a/b/g Wireless Mode" = "2.4GHz 802.11b/g").
+- **Bridge after WiFi restarts.** If the PC's WiFi adapter restarts (sleep, band change), the
+  VM's bridged NIC stops passing traffic. `gateway/scripts/vm-wifi-reattach.ps1` re-attaches it
+  and renews the address.
+- **Fallback that also works:** VirtualBox NAT on NIC 2 with a UDP 5005 forward
+  (`VBoxManage controlvm canalguard natpf2 "cgudp,udp,,5005,,5005"`); the node then sends to the
+  PC's WiFi address. Needs an inbound Windows Firewall rule for UDP 5005.
+
 ### With VT-x (Hyper-V off), re-measured 2026-12-09 15:20
 
 VirtualBox log: `HM: HMR3Init: VT-x w/ nested paging and unrestricted guest execution hw support`.
