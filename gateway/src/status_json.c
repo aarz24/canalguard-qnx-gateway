@@ -94,7 +94,8 @@ int cg_status_json(const cg_status_t *s, char *buf, size_t len)
         put_num(&o, "light_lux", d->light_lux, 1);
         put_num(&o, "rain_mm", d->rain_mm, 2);
         put_num(&o, "battery_v", d->battery_v, 2);
-        put(&o, "\"node_level\": \"%s\", \"node_mode\": \"%s\", ", cg_level_name(d->node_level),
+        put(&o, "\"sensor_flags\": %u, \"node_level\": \"%s\", \"node_mode\": \"%s\", ", (unsigned)d->flags,
+            cg_level_name(d->node_level),
             mode_name(d->node_mode));
         if (d->last_rtt_ms == CG_RTT_NONE)
             put(&o, "\"last_rtt_ms\": null, ");

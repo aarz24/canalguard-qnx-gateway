@@ -22,3 +22,9 @@ downloaded by a script, or fetched by PlatformIO at build time.
 | Adafruit Unified Sensor | 1.1.15 | Apache License 2.0 |
 | Adafruit ADS1X15 | 2.6.2 | BSD |
 | Adafruit BusIO | 1.17.4 | MIT |
+
+## Optional companion, presentation and tools
+
+- The isolated card uses Flutter and Dart. The pre-existing full app integrates Firebase Realtime Database, Authentication, Cloud Messaging, Google Sign-In, Gemini and Open-Meteo. No service keys are needed for the native lab or offline viewer.
+- The evidence viewer uses original HTML, JavaScript, CSS and SVG, with a Python standard-library build step. Playwright with Microsoft Edge is used for local UI checks. The optional ESP32 logger uses pySerial.
+- Bench firmware and the app build on earlier CanalGuard work. The QNX services and integration are new. Kiro and OpenAI Codex assisted coding, documentation and testing. Presentation tooling uses FFmpeg via imageio-ffmpeg. No QNX SDK binaries, private configuration or third-party video assets are distributed here.

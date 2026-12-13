@@ -69,10 +69,16 @@ int cg_node_on_telemetry(cg_node_t *n, const cg_telemetry_t *t, uint64_t now_ms,
     int fresh = is_new_reading(n, t);
 
     if (fresh) {
-        if (t->flags & CG_FLAG_ULTRASONIC_OK)
+        if (t->flags & CG_FLAG_ULTRASONIC_OK) {
             decide(n, t);
-        else
-            n->source = CG_SRC_SENSOR_LOST; /* the node resent its last good distance: hold the level */
+        } else {
+            /* Hold any warning already issued. A missing echo conveys neither a
+             * rise nor a clear, and breaks every run of consecutive readings. */
+            n->source = CG_SRC_SENSOR_LOST;
+            n->eta_merah_s = -1.0f;
+            n->rise_cm_min = 0.0f;
+            n->rise_streak = n->early_streak = n->clear_streak = 0;
+        }
         n->last = *t;
         n->have_last = 1;
         n->fresh++;

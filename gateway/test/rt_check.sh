@@ -6,9 +6,10 @@ cd "$(dirname "$0")" || exit 1
 # Own port and node id, so a real sensor node (id 1, port 5005) never mixes into the test.
 PORT=5105
 
-./canalguardd -p $PORT > rt.log 2>&1 < /dev/null &
+./canalguardd -p $PORT -r /dev/canalguard-test > rt.log 2>&1 < /dev/null &
 GW=$!
 sleep 1
+kill -0 "$GW" || { cat rt.log; exit 1; }
 echo "--- canalguardd threads (pidin) ---"
 pidin -p canalguardd | grep -E "^ *$GW "
 alert=$(pidin -p canalguardd | grep -E "^ *$GW " | grep -c ' 50f ')

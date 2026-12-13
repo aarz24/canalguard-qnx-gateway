@@ -10,6 +10,7 @@ check() { if [ "$1" = 0 ]; then echo "PASS $2"; else echo "FAIL $2"; fail=1; fi;
 ./canalguardd -p $PORT -r $DIR > rm.log 2>&1 < /dev/null &
 GW=$!
 sleep 1
+kill -0 "$GW" || { cat rm.log; exit 1; }
 ./cg-sim -q -p $PORT -n 31 -s flood -t 20 -k 100 > /dev/null 2>&1
 
 echo "--- ls -l $DIR ---"

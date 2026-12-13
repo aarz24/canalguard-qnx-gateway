@@ -318,6 +318,13 @@ bool sendTelemetry(const cg_telemetry_t& t) {
   return udp.endPacket();
 }
 
+// Share freshness bits between gateway telemetry and local cloud uploads.
+uint16_t sensorFlags() {
+  return (dhtOK ? CG_FLAG_DHT_OK : 0) | (ultrasonicOK ? CG_FLAG_ULTRASONIC_OK : 0) |
+         (lightOK ? CG_FLAG_LIGHT_OK : 0) | (windOK ? CG_FLAG_WIND_OK : 0) |
+         (adsOK ? CG_FLAG_ADS_OK : 0);
+}
+
 /**
  * Send this cycle's telemetry and wait up to GATEWAY_REPLY_TIMEOUT ms for the
  * matching command, resending it once after GATEWAY_RESEND_MS. Returns true and
@@ -331,9 +338,7 @@ bool exchangeWithGateway() {
   cg_telemetry_t t;
   memset(&t, 0, sizeof t);
   t.node_id     = NODE_ID;
-  t.flags       = (dhtOK ? CG_FLAG_DHT_OK : 0) | (ultrasonicOK ? CG_FLAG_ULTRASONIC_OK : 0) |
-                  (lightOK ? CG_FLAG_LIGHT_OK : 0) | (windOK ? CG_FLAG_WIND_OK : 0) |
-                  (adsOK ? CG_FLAG_ADS_OK : 0);
+  t.flags       = sensorFlags();
   t.seq         = ++telemetrySeq;
   t.uptime_ms   = millis();
   t.distance_cm = curDistance;
@@ -570,7 +575,7 @@ void readAllSensors() {
 }
 
 // ═══════════════════════════════════════════════════════════════════
-//  FIREBASE (same payload as v1; used only in FALLBACK)
+//  FIREBASE (legacy readings plus validity and explicit node mode in FALLBACK)
 // ═══════════════════════════════════════════════════════════════════
 String buildJsonPayload() {
   String json = "{";
@@ -583,6 +588,12 @@ String buildJsonPayload() {
   json += "\"distance\":" + String(curDistance, 1) + ",";
   json += "\"battery\":"  + String(curBattery, 2)  + ",";
   json += "\"isOnline\":true,";
+  json += "\"sensor_flags\":" + String(sensorFlags()) + ",";
+  if (!DEMO_V1) {
+    json += "\"node_mode\":\"FALLBACK\",";
+    json += "\"node_id\":" + String(NODE_ID) + ",";
+    json += "\"node_level\":\"" + String(LEVEL_NAMES[ownLevel]) + "\",";
+  }
   json += "\"timestamp\":{\".sv\":\"timestamp\"}";
   json += "}";
   return json;

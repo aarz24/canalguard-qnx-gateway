@@ -12,6 +12,7 @@
  * DNS, a TLS handshake or a crash here never delays an alert decision.
  *
  *   cg-cloud -c cloud.conf [-s status_path] [-n node] [-i seconds] [-H seconds] [-1] [-d]
+ *     -n  only upload this physical sensor (default 1)
  *     -i  upload interval (default 3 s)
  *     -H  history interval (default 60 s, 0 = no history uploads)
  *     -1  fetch one snapshot, upload once and exit
@@ -27,7 +28,6 @@
 #include <devctl.h>
 #include <errno.h>
 #include <fcntl.h>
-#include <math.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -35,8 +35,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#include "canalguard_proto.h"
-#include "cg_status.h"
+#include "cloud_payload.h"
 #include "gateway_core.h"
 
 #define STALL_SECONDS 10
@@ -114,41 +113,6 @@ static size_t discard_body(void *p, size_t size, size_t n, void *user)
     return size * n;
 }
 
-static const char *mode_name(uint8_t m)
-{
-    return m == CG_MODE_GATEWAY ? "GATEWAY" : m == CG_MODE_FALLBACK ? "FALLBACK" : "?";
-}
-
-static double finite_or(double v, double fallback)
-{
-    return isfinite(v) ? v : fallback;
-}
-
-/* Live reading in the format the app reads, plus the gateway's decision. */
-static int build_payload(const cg_status_t *s, const cg_node_status_t *n, char *buf, size_t len)
-{
-    char eta[32];
-    if (isfinite(n->eta_merah_s) && n->eta_merah_s >= 0.0f)
-        snprintf(eta, sizeof eta, "%.0f", (double)n->eta_merah_s);
-    else
-        snprintf(eta, sizeof eta, "null");
-    int k = snprintf(buf, len,
-                     "{\"temp\":%.1f,\"hum\":%.1f,\"pres\":1013.25,\"wind\":%.1f,\"light\":%.1f,\"rain\":%.2f,"
-                     "\"distance\":%.1f,\"battery\":%.2f,\"isOnline\":true,\"timestamp\":{\".sv\":\"timestamp\"},"
-                     "\"gateway\":{\"os\":\"QNX 8.0\",\"node_id\":%u,\"level\":\"%s\",\"level_num\":%u,"
-                     "\"source\":\"%s\",\"rise_cm_min\":%.1f,\"eta_merah_s\":%s,\"node_mode\":\"%s\","
-                     "\"node_seq\":%u,\"decisions\":%llu,\"deadline_misses\":%llu,\"deadline_us\":%u,"
-                     "\"latency_p99_us\":%u,\"latency_max_us\":%u,\"uptime_s\":%u,"
-                     "\"updated_at\":{\".sv\":\"timestamp\"}}}",
-                     finite_or(n->temp_c, 0), finite_or(n->hum_pct, 0), finite_or(n->wind_ms, 0),
-                     finite_or(n->light_lux, 0), finite_or(n->rain_mm, 0), finite_or(n->distance_cm, -1),
-                     finite_or(n->battery_v, 0), n->node_id, cg_level_name(n->level), n->level,
-                     cg_source_name(n->source), finite_or(n->rise_cm_min, 0), eta, mode_name(n->node_mode), n->seq,
-                     (unsigned long long)s->decisions, (unsigned long long)s->misses, s->deadline_us, s->lat_p99_us,
-                     s->lat_max_us, s->uptime_s);
-    return (k > 0 && (size_t)k < len) ? k : -1;
-}
-
 /* Returns the HTTP status, or -1 on a transport error (message in err). */
 static long send_json(CURL *h, const char *method, const char *url, const char *body, double *secs, char *err,
                       size_t errlen)
@@ -167,25 +131,23 @@ static long send_json(CURL *h, const char *method, const char *url, const char *
     return code;
 }
 
-static const cg_node_status_t *pick_node(const cg_status_t *s, int node_id)
-{
-    unsigned n = s->node_count < CG_STATUS_MAX_NODES ? s->node_count : CG_STATUS_MAX_NODES;
-    for (unsigned i = 0; i < n; i++)
-        if (node_id < 0 ? s->node[i].online : s->node[i].node_id == node_id)
-            return &s->node[i];
-    return NULL;
-}
-
 int main(int argc, char **argv)
 {
     const char *conf_path = "/data/canalguard/cloud.conf";
     const char *status_path = "/dev/canalguard/status";
-    int node_id = -1, once = 0, dry = 0, interval_s = 3, history_s = 60, opt;
+    int node_id = 1, once = 0, dry = 0, interval_s = 3, history_s = 60, opt;
     while ((opt = getopt(argc, argv, "c:s:n:i:H:1d")) != -1) {
         switch (opt) {
         case 'c': conf_path = optarg; break;
         case 's': status_path = optarg; break;
-        case 'n': node_id = atoi(optarg); break;
+        case 'n': {
+            char *end;
+            long value = strtol(optarg, &end, 10);
+            if (end == optarg || *end || value < 0 || value > UINT8_MAX)
+                return 2;
+            node_id = (int)value;
+            break;
+        }
         case 'i': interval_s = atoi(optarg); break;
         case 'H': history_s = atoi(optarg); break;
         case '1': once = 1; break;
@@ -199,8 +161,12 @@ int main(int argc, char **argv)
     if (interval_s < 1)
         interval_s = 1;
 
-    conf_t conf;
-    if (load_conf(conf_path, &conf) != 0 && !dry)
+    if (!dry && strcmp(status_path, "/dev/canalguard-test/status") == 0) {
+        fprintf(stderr, "cg-cloud: test gateway requires -d (dry run)\n");
+        return 2;
+    }
+    conf_t conf = {0};
+    if (!dry && load_conf(conf_path, &conf) != 0)
         return 1;
 
     struct sigaction sa;
@@ -246,6 +212,14 @@ int main(int argc, char **argv)
             sleep(2);
             continue;
         }
+        /* Read after the simulated stall. Firebase timestamps the upload,
+         * so sending a pre-stall snapshot would make old data look fresh. */
+        if (g_stall) {
+            printf("cg-cloud: simulated network stall, %d s\n", STALL_SECONDS);
+            sleep(STALL_SECONDS);
+            if (g_stop)
+                break;
+        }
         cg_status_t st;
         int rc = devctl(fd, DCMD_CANALGUARD_STATUS, &st, sizeof st, NULL);
         if (rc != EOK || st.version != CG_STATUS_VERSION) {
@@ -259,22 +233,18 @@ int main(int argc, char **argv)
             continue;
         }
 
-        const cg_node_status_t *n = pick_node(&st, node_id);
+        const cg_node_status_t *n = cg_cloud_node(&st, (uint8_t)node_id);
         if (once)
             printf("cg-cloud: snapshot: %u nodes, %llu decisions, %llu misses, p99 %u us\n", st.node_count,
                    (unsigned long long)st.decisions, (unsigned long long)st.misses, st.lat_p99_us);
-        if (!n || !n->online) {
+        if (!n) {
             if (!was_offline)
-                printf("cg-cloud: no online node, not uploading (the node uploads by itself in FALLBACK)\n");
+                printf("cg-cloud: no fresh reading for node %d, skipping upload\n", node_id);
             was_offline = 1;
         } else if (n->seq != last_seq || once) {
             was_offline = 0;
-            if (g_stall) {
-                printf("cg-cloud: simulated network stall, %d s\n", STALL_SECONDS);
-                sleep(STALL_SECONDS);
-            }
             char body[1024];
-            if (build_payload(&st, n, body, sizeof body) < 0) {
+            if (cg_cloud_payload(&st, n, body, sizeof body) < 0) {
                 fprintf(stderr, "cg-cloud: payload too long\n");
             } else if (dry) {
                 printf("cg-cloud: dry run, would PUT weather_station: %s\n", body);

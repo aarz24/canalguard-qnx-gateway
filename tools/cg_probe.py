@@ -48,11 +48,15 @@ def parse_command(data):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('host')
-    ap.add_argument('--port', type=int, default=5005)
+    ap.add_argument('--port', type=int, default=5105)
     ap.add_argument('--node', type=int, default=9)
     ap.add_argument('--distance', type=float, nargs='+', default=[80.0, 45.0, 28.0])
     ap.add_argument('--timeout', type=float, default=1.0)
     args = ap.parse_args()
+    if not 1 <= args.port <= 65535 or args.port == 5005:
+        ap.error('Use the isolated test gateway on port 5105. Port 5005 is reserved for hardware.')
+    if not 2 <= args.node <= 255:
+        ap.error('Use a test node ID from 2 to 255.')
 
     assert TELEMETRY.size == 52 and COMMAND.size == 32
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)

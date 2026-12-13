@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Explore CanalGuard flood warning experiments recorded on QNX 8.0. Includes physical sensor traces, five CPU stress trials and a simulated rising canal.">
+<title>CanalGuard • QNX experiments</title>
+<style>/* STYLES */</style>
+</head>
+<body>
+<header>
+  <div class="shell mast">
+    <div class="brand">
+      <svg width="36" height="38" viewBox="0 0 36 38" fill="none" aria-hidden="true">
+        <path d="M18 2 33 8v10q-1 12-15 18Q4 30 3 18V8Z" stroke="currentColor" stroke-width="2.8"/>
+        <path d="M4 18q6-6 14 0t14 0M6 24q5-5 12 0t12 0" stroke="currentColor" stroke-width="2.7"/>
+        <circle cx="18" cy="11" r="2" fill="currentColor"/>
+      </svg>
+      CanalGuard
+    </div>
+    <span class="record"><i></i> Recorded experiments <span> / 10 Dec 2026</span></span>
+    <button class="outline" id="logs"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/></svg> Raw logs</button>
+  </div>
+</header>
+<main class="shell">
+  <section class="hero">
+    <div>
+      <div class="kicker">QNX 8.0 <b>/</b> Flood warning prototype</div>
+      <h1 id="title"></h1>
+      <p id="intro"></p>
+    </div>
+    <!-- CANAL -->
+  </section>
+  <nav aria-label="Experiments">
+    <a href="#load"><svg><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 1v3m6-3v3M9 20v3m6-3v3M1 9h3m-3 6h3M20 9h3m-3 6h3M9 9h6v6H9z"/></svg>CPU load</a>
+    <a href="#device"><svg><circle cx="12" cy="12" r="2"/><path d="M8 7q-5 5 0 10M16 7q5 5 0 10M5 4q-8 8 0 16M19 4q8 8 0 16"/></svg>ESP32 replay</a>
+    <a href="#cloud"><svg><path d="M7 19a5 5 0 0 1-1-10 7 7 0 0 1 13 1 4.5 4.5 0 0 1-1 9ZM12 10v3m0 2v1"/></svg>Cloud stall</a>
+    <a href="#forecast"><svg><path d="M2 16 9 9l5 4 8-9m-7 0h7v7M2 21h20"/></svg>Early warning</a>
+    <a href="#architecture"><svg><path d="M8 2h8v6H8zM2 16h8v6H2zm12 0h8v6h-8zm-2-8v4H6v4m6-4h6v4"/></svg>Architecture</a>
+  </nav>
+  <section id="experiment" aria-label="Experiment details"></section>
+  <footer>
+    <span>CanalGuard · QNX SDP 8.0 · x86_64 · VirtualBox · 2 vCPUs</span>
+    <a href="https://github.com/aarz24/canalguard-qnx-gateway/blob/main/docs/TUTORIAL.md" rel="noreferrer" target="_blank">Reproduce on QNX ↗</a>
+  </footer>
+</main>
+<dialog aria-labelledby="logtitle">
+  <div class="row"><h2 id="logtitle">Experiment logs</h2><button id="close" class="outline">Close ×</button></div>
+  <div class="row"><select id="files" aria-label="Log file"></select><span id="time"></span></div>
+  <pre id="logtext" tabindex="0"></pre>
+  <p>Embedded copy of each archived text file with normalized line endings. All times are in WIB (UTC+7).</p>
+</dialog>
+<noscript>Enable JavaScript to inspect the archived experiments. This page works offline.</noscript>
+<script id="archive" type="application/json">/* DATA */</script>
+<script>/* APP */</script>
+</body>
+</html>

@@ -12,7 +12,7 @@ stop)
     ;;
 start)
     sh "$0" stop
-    nohup sh -c 'while :; do ./cg-cloud -c ./cloud.conf; echo "cg-cloud exited ($?), restarting in 2 s"; sleep 2; done' \
+    nohup sh -c 'while :; do ./cg-cloud -n 1 -c ./cloud.conf; echo "cg-cloud exited ($?), restarting in 2 s"; sleep 2; done' \
         >> /tmp/cloud.log 2>&1 < /dev/null &
     echo $! > /tmp/cloud-loop.pid
     sleep 2

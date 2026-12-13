@@ -6,7 +6,7 @@
 CFLAGS_COMMON := -std=gnu11 -O2 -Wall -Wextra -Werror -I../proto -Isrc
 CORE_SRCS     := src/alert_logic.c src/forecast.c src/gateway_core.c src/latency.c src/status_json.c
 TEST_SRCS     := test/test_main.c test/test_proto.c test/test_alert.c test/test_forecast.c \
-                 test/test_core.c test/test_latency.c test/test_ring.c test/test_status.c $(CORE_SRCS)
+                 test/test_core.c test/test_latency.c test/test_ring.c test/test_status.c src/cloud_payload.c $(CORE_SRCS)
 DEPS          := $(wildcard src/*.h) $(wildcard test/*.h) ../proto/canalguard_proto.h
 
 HOST_CC   ?= gcc
@@ -52,9 +52,9 @@ $(QNX_OUT)/cg-hog: src/cg_hog.c
 	$(QNX_CC) $(QNX_CFLAGS) -o $@ src/cg_hog.c
 
 # libcurl, OpenSSL and zlib come with QNX SDP 8.0 (and are in the target image).
-$(QNX_OUT)/cg-cloud: src/cg_cloud.c src/gateway_core.c src/alert_logic.c src/forecast.c $(DEPS)
+$(QNX_OUT)/cg-cloud: src/cg_cloud.c src/cloud_payload.c src/gateway_core.c src/alert_logic.c src/forecast.c $(DEPS)
 	@mkdir -p $(@D)
-	$(QNX_CC) $(QNX_CFLAGS) -o $@ src/cg_cloud.c src/gateway_core.c src/alert_logic.c src/forecast.c -lcurl -lm
+	$(QNX_CC) $(QNX_CFLAGS) -o $@ $(filter %.c,$^) -lcurl -lm
 
 clean:
 	rm -rf build

@@ -12,6 +12,7 @@ check() { if [ "$1" = 0 ]; then echo "PASS $2"; else echo "FAIL $2"; fail=1; fi;
 ./canalguardd -p $PORT -r $DIR > cl-gw.log 2>&1 < /dev/null &
 GW=$!
 sleep 1
+kill -0 "$GW" || { cat cl-gw.log; exit 1; }
 ./cg-cloud -d -i 1 -n 41 -s $DIR/status > cl-cloud.log 2>&1 < /dev/null &
 CL=$!
 
@@ -22,12 +23,17 @@ kill -USR1 $CL                       # cloud stalls for 10 s per upload
 sleep 12
 kill -USR1 $CL                       # stall off
 sleep 1
-slay -f cg-cloud                     # cloud process killed
+kill -KILL "$CL"                     # terminate only our dry-run test uploader
+wait "$CL" 2>/dev/null
 sleep 3
 ./cg-cloud -d -i 1 -n 41 -s $DIR/status >> cl-cloud.log 2>&1 < /dev/null &
 CL=$!
 wait $SIMPID
 SIM=$?
+./cg-cloud -d -1 -s $DIR/status > cl-default.log 2>&1
+check $? "default uploader read a snapshot"
+grep -q 'no fresh reading for node 1' cl-default.log && ! grep -q 'would PUT' cl-default.log
+check $? "default uploader skips simulated node 41 when node 1 is missing"
 sleep 2
 kill $CL $GW
 sleep 1
@@ -45,5 +51,7 @@ check $? "cg-cloud did stall"
 check $? "cg-cloud was restarted after being killed"
 grep -q '"gateway":{"os":"QNX 8.0","node_id":41' cl-cloud.log
 check $? "cg-cloud read node 41 through devctl"
+grep -q '"sensor_flags":31,' cl-cloud.log
+check $? "cloud payload preserves simulator sensor flags"
 if [ $fail = 0 ]; then echo "CLOUD CHECK: ALL PASSED"; else echo "CLOUD CHECK: FAILED"; fi
 exit $fail

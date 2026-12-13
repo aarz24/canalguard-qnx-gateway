@@ -189,6 +189,42 @@ static void early_warning_comes_before_50cm_on_a_steady_rise(void)
     CHECK_EQ(c.source, CG_SRC_THRESHOLD);
 }
 
+static void missing_echo_breaks_forecast_streaks(void)
+{
+    cg_command_t c;
+    cg_node_init(&fn, 1);
+    /* Two clear rises at 15 and 18 s, then a missing echo. */
+    for (uint32_t i = 0; i < 7; i++)
+        feed(&fn, i, 80.0f - (float)i, &c);
+    CHECK_EQ(fn.early_streak, 2);
+    cg_telemetry_t lost = reading(8, 26000, 74.0f);
+    lost.flags = CG_FLAG_DHT_OK;
+    cg_node_on_telemetry(&fn, &lost, 21000, &c);
+    CHECK_EQ(c.source, CG_SRC_SENSOR_LOST);
+    CHECK_EQ(fn.early_streak, 0);
+    for (uint32_t i = 8; i < 10; i++) {
+        feed(&fn, i, 80.0f - (float)i, &c);
+        CHECK_EQ(c.level, CG_LEVEL_HIJAU);
+        CHECK(c.eta_merah_s < 0.0f);
+    }
+    feed(&fn, 10, 70.0f, &c);
+    CHECK_EQ(c.level, CG_LEVEL_KUNING);
+    CHECK_EQ(c.source, CG_SRC_PREDICTIVE);
+    CHECK(c.eta_merah_s > 0.0f);
+
+    lost.seq = 12;
+    lost.uptime_ms = 38000;
+    cg_node_on_telemetry(&fn, &lost, 33000, &c);
+    CHECK_EQ(c.level, CG_LEVEL_KUNING);
+    CHECK_EQ(c.source, CG_SRC_SENSOR_LOST);
+    CHECK(c.eta_merah_s < 0.0f);
+    CHECK(c.rise_cm_min == 0.0f);
+    CHECK(fn.eta_merah_s < 0.0f);
+    CHECK(fn.rise_cm_min == 0.0f);
+    feed(&fn, 12, 68.0f, &c);
+    CHECK(c.eta_merah_s < 0.0f);
+}
+
 static void prediction_never_gives_merah(void)
 {
     cg_command_t c;
@@ -276,6 +312,7 @@ static void early_warning_clears_when_the_rise_stops(void)
 void test_core_all(void)
 {
     RUN(early_warning_comes_before_50cm_on_a_steady_rise);
+    RUN(missing_echo_breaks_forecast_streaks);
     RUN(prediction_never_gives_merah);
     RUN(falling_water_never_warns_early);
     RUN(noisy_water_never_warns_early);

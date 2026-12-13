@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Explore CanalGuard flood warning experiments recorded on QNX 8.0. Includes physical sensor traces, five CPU stress trials and a simulated rising canal.">
+<title>CanalGuard • QNX experiments</title>
+<style>* {box-sizing:border-box}
+:root {
+  --page:#07131f; --card:#0d2031; --line:#24394a; --text:#f4f8fb; --muted:#a4bacb;
+  --mint:#52e8c2; --red:#ff8b86; --gold:#ffcb74;
+  --mono: "Cascadia Mono", Consolas, monospace;
+  font:16px/1.5 "Segoe UI",Arial,sans-serif; color:var(--text); background:var(--page);
+}
+body {margin:0;background:radial-gradient(ellipse 540px 360px at 72% 15%,#0b2c3d,transparent)}
+.shell {width:min(1120px,92%);margin:auto}
+header {border-bottom:1px solid var(--line);background:#091723}
+.mast,.brand,button,nav a,.row,.record,footer,.toolbar {display:flex;align-items:center;gap:12px}
+.mast {height:70px}
+.brand {font-size:23px;font-weight:700;letter-spacing:-.8px}
+.brand svg,.kicker,a,.mint {color:var(--mint)}
+.record {margin:0 16px 0 auto;color:var(--muted);font-size:14px;gap:7px}
+.record i {width:9px;height:9px;border-radius:50%;border:2px solid #95adbf}
+button,select {background:#132a3b;color:var(--text);font:600 14px "Segoe UI",Arial,sans-serif;border:1px solid #355066;border-radius:8px;padding:10px 14px;cursor:pointer}
+button {justify-content:center;gap:8px}
+button:hover,select:hover,button[aria-pressed=true] {border-color:var(--mint);background:#123c40;color:var(--mint)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible {outline:3px solid var(--gold);outline-offset:3px}
+.outline {background:transparent}
+.hero {display:grid;grid-template-columns:1.5fr 1fr;align-items:center;padding:25px 0;gap:12px}
+.kicker,.label,th {font:600 12px/1.4 var(--mono);letter-spacing:1.4px;text-transform:uppercase}
+.kicker b {color:#517082;margin:0 5px}
+h1,h2,h3,p {margin:0}
+h1 {font-size:clamp(36px,3.9vw,52px);line-height:1.05;letter-spacing:-1.9px;margin:11px 0 12px;max-width:22ch;text-wrap:balance}
+p {color:var(--muted);max-width:74ch}
+.hero p {max-width:65ch}
+.canal {width:100%;max-height:212px}
+nav {display:flex;gap:36px;border-bottom:1px solid var(--line);margin-bottom:21px}
+nav a {position:relative;gap:9px;color:#adc3d5;text-decoration:none;padding:13px 0;font-weight:600}
+nav a:hover,nav a[aria-current] {color:var(--mint)}
+nav a[aria-current]::after {content:"";position:absolute;bottom:-1px;left:0;right:0;height:3px;background:currentColor;border-radius:3px}
+nav svg {width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.card {border:1px solid var(--line);border-radius:16px;background:var(--card);padding:24px 28px;box-shadow:0 8px 24px #0001;min-width:0}
+.row,footer {justify-content:space-between;flex-wrap:wrap}
+h2 {font-size:21px;letter-spacing:-.45px;line-height:1.3}
+h3 {font-size:17px;letter-spacing:-.25px}
+.small,.note,.foot,footer,#time,dialog p {font-size:14px;color:var(--muted)}
+.small {margin-top:4px}
+.split,.thirds,.layout {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.thirds {grid-template-columns:repeat(3,1fr)}
+.split {margin-top:18px;gap:0}
+.split>div {min-width:0}
+.split>div:first-child {padding-right:32px;border-right:1px solid var(--line)}
+.split>div+div {padding-left:32px}
+.metric {display:flex;align-items:baseline;gap:15px;font-variant-numeric:tabular-nums;margin:2px 0 12px}
+.metric strong {color:var(--hue,var(--mint));font-size:clamp(42px,4vw,58px);line-height:1.1;letter-spacing:-2px}
+.metric span {font:15px var(--mono);color:#bfd4e2}
+.bar {height:14px;border-radius:3px;background:linear-gradient(90deg,var(--hue) var(--value),#23394b var(--value));mask:repeating-linear-gradient(90deg,#000 0 calc(2.5% - 2px),transparent 0 2.5%)}
+.bar+.small {margin-top:10px}
+.note {background:#0a1927;border:1px solid #21394e;border-radius:9px;padding:14px 17px;margin-top:20px;max-width:none}
+.note strong {color:var(--gold)}
+details {margin-top:18px}
+summary {cursor:pointer;color:var(--mint);font-weight:600;font-size:14px;width:fit-content}
+summary:hover,a:hover {text-decoration:underline}
+.table {overflow:auto;margin:14px 0}
+table {width:100%;font-variant-numeric:tabular-nums;border-collapse:collapse;white-space:nowrap}
+td,th {border-bottom:1px solid var(--line);padding:12px 10px;text-align:right}
+td:first-child,th:first-child {text-align:left}
+th {color:var(--muted);letter-spacing:.6px}
+.red {color:var(--red)}
+.gold {color:var(--gold)}
+.label {display:block;color:var(--muted);letter-spacing:1px}
+footer {padding:20px 0 32px}
+footer a {text-decoration:none}
+.toolbar {padding:15px 0;border-bottom:1px solid var(--line)}
+input {accent-color:var(--mint);min-width:40px;flex:1;cursor:pointer}
+output {font:15px var(--mono);color:var(--mint);white-space:nowrap}
+.event {display:flex;align-items:center;gap:14px;margin:12px 0;padding:14px 16px;background:#081928;border:1px solid var(--line);border-radius:9px}
+.event b,.status,.step {font:600 16px var(--mono);color:var(--mint)}
+.event span,.step {flex:none}
+.event small {color:var(--muted);display:block}
+.status {margin-top:16px}
+.thirds {margin-top:24px}
+.stat {font-size:36px;line-height:1.2;letter-spacing:-1.2px;font-weight:700;color:var(--mint);margin:6px 0}
+.timeline {margin-top:18px;border-top:1px solid var(--line);padding-top:4px}
+.canal-chart {width:100%;margin:12px 0;display:block}
+.layout {grid-template-columns:1.15fr 1fr;align-items:center}
+.layout p {margin-top:8px}
+.steps {display:grid;gap:9px;margin-top:15px}
+.steps button {justify-content:space-between;text-align:left}
+.steps span {font:13px var(--mono)}
+.map {width:100%;display:block}
+.muted {color:var(--muted)}
+dialog {width:min(1100px,94vw);background:var(--card);border:1px solid #355066;border-radius:16px;padding:25px}
+dialog::backdrop {background:#02101cd9}
+dialog .row {margin-bottom:17px}
+select {max-width:100%}
+pre {white-space:pre;overflow:auto;background:#04131e;padding:16px;max-height:56vh;font:13px/1.55 var(--mono);border-radius:10px;color:#bcebdc}
+@media(max-width:850px) {
+  nav {gap:0;justify-content:space-between}
+  nav a {font-size:14px}
+  .split>div:first-child {padding-right:18px}
+  .split>div+div {padding-left:18px}
+  .metric {gap:8px}
+  .metric span {font-size:13px}
+  .card {padding:19px}
+  .record span {display:none}
+  .hero {grid-template-columns:1.6fr 1fr}
+  .hero p {font-size:15px}
+}
+@media(max-width:680px) {
+  .mast {height:59px}
+  .brand {font-size:21px;gap:8px}
+  .brand svg {width:29px}
+  .record {display:none}
+  #logs {margin-left:auto}
+  .hero {display:block;position:relative;padding:25px 0 12px}
+  .hero p {padding-right:8px}
+  .canal {display:none}
+  h1 {font-size:34px;letter-spacing:-1.2px}
+  .kicker {font-size:11px}
+  nav {margin-bottom:14px}
+  nav a {flex-direction:column;gap:6px;font-size:12px;text-align:center;line-height:1.2;flex:1}
+  nav svg {height:19px;width:19px}
+  .split,.layout,.thirds {grid-template-columns:1fr}
+  .split>div+div {padding:16px 0 0;border-top:1px solid var(--line);margin-top:16px}
+  .split>div:first-child {border:0;padding:0}
+  .metric {gap:15px}
+  .metric strong {font-size:38px}
+  .metric span {font-size:14px}
+  .small,.note {font-size:13px}
+  .note {padding:12px}
+  .thirds {gap:18px}
+  .stat {font-size:30px}
+  .toolbar {gap:8px;flex-wrap:wrap}
+  button,select {padding:9px 10px}
+  .steps button {gap:4px}
+  .event {padding:10px}
+  .event b {font-size:14px}
+  h2 {font-size:19px}
+  dialog {padding:16px}
+}
+@media(max-width:400px) { nav a {font-size:11px} .card {padding:15px} }
+@media(prefers-reduced-motion:reduce) {* {scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+  <div class="shell mast">
+    <div class="brand">
+      <svg width="36" height="38" viewBox="0 0 36 38" fill="none" aria-hidden="true">
+        <path d="M18 2 33 8v10q-1 12-15 18Q4 30 3 18V8Z" stroke="currentColor" stroke-width="2.8"/>
+        <path d="M4 18q6-6 14 0t14 0M6 24q5-5 12 0t12 0" stroke="currentColor" stroke-width="2.7"/>
+        <circle cx="18" cy="11" r="2" fill="currentColor"/>
+      </svg>
+      CanalGuard
+    </div>
+    <span class="record"><i></i> Recorded experiments <span> / 10 Dec 2026</span></span>
+    <button class="outline" id="logs"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/></svg> Raw logs</button>
+  </div>
+</header>
+<main class="shell">
+  <section class="hero">
+    <div>
+      <div class="kicker">QNX 8.0 <b>/</b> Flood warning prototype</div>
+      <h1 id="title"></h1>
+      <p id="intro"></p>
+    </div>
+    <svg class="canal" aria-hidden="true" viewBox="0 0 530 238" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="flow" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#033d69"/><stop offset=".56" stop-color="#007e95"/><stop offset="1" stop-color="#2abdab"/>
+    </linearGradient>
+    <linearGradient id="bank" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#11344a"/><stop offset="1" stop-color="#1c5a66"/>
+    </linearGradient>
+    <linearGradient id="face" x2="0" y2="1">
+      <stop stop-color="#18475b"/><stop offset="1" stop-color="#0b1f34"/>
+    </linearGradient>
+    <g id="tree">
+      <path d="M0 0v-20" stroke="#679594" stroke-width="3"/>
+      <path d="M0-49-13-14 0-9 13-14Z" fill="#1f9489"/>
+      <path d="M0-49-13-14 0-9Z" fill="#12515c"/>
+      <path d="M0-49-10-25 0-20 10-25Z" fill="#208274"/>
+      <path d="M0-49V-20L10-25Z" fill="#41c8a5"/>
+    </g>
+    <g id="lines" stroke="#73dae4" opacity=".4" stroke-linecap="round">
+      <path d="m0 0 35-14m7-3 9-3.6m9-3.6 71-28.4m22-8.8 14-5.6"/>
+      <path d="m23 1 9-3.6m23-9.2 31-12.4m95-38 32-12.8"/>
+    </g>
+    <g id="rail" stroke="#91ccd2" stroke-width="1.6">
+      <path d="m0 0v-15l180 72v15m-150-60v-15m30 27V9m30 27V21m30 27V33m30 27V45"/>
+      <path d="m0-7 180 72" opacity=".45"/>
+    </g>
+  </defs>
+  <g stroke="#326178" opacity=".35" stroke-dasharray="3 5">
+    <path d="M-5 121 270 231 545 121M-5 97 270 207 545 97M-5 73 270 183 545 73M-5 49 270 159 545 49M-5 145 270 255 545 145"/>
+    <path d="M-5 128 270 18 545 128M-5 152 270 42 545 152M-5 176 270 66 545 176M-5 200 270 90 545 200M-5 104 270-6 545 104"/>
+  </g>
+  <path d="M49 124 299 24 499 104 249 204Z" fill="#238f96"/>
+  <path d="M49 124v23l200 80 250-100v-23L249 204Z" fill="url(#face)" stroke="#1b435a"/>
+  <path d="M49 124 299 24 345 42 95 142Z" fill="url(#bank)" stroke="#3b7885"/>
+  <path d="M95 142 345 42v14L95 156Z" fill="#0c2c43"/>
+  <path d="M95 156 345 56 453 99 203 199Z" fill="url(#flow)" stroke="#399ca6"/>
+  <use href="#lines" x="104" y="157"/><use href="#lines" x="139" y="171"/>
+  <use href="#lines" x="198" y="192"/><use href="#lines" x="226" y="154"/>
+  <use href="#lines" x="219" y="125"/><use href="#lines" x="160" y="146"/>
+  <path d="M95 156v12l108 43v-12Z" fill="#01406a" stroke="#1c5d7d"/>
+  <path d="M203 185 453 85 499 104 249 204Z" fill="url(#bank)" stroke="#367385"/>
+  <path d="M203 185v24l46 18v-23ZM49 124v23l46 18v-23Z" fill="url(#face)" stroke="#326478"/>
+  <path d="M86 138 336 38M212 189 462 89" stroke="#749ea8" stroke-width="3"/>
+  <path d="M79 135 329 35M221 193 471 93" stroke="#71d2c4" stroke-dasharray="4 5"/>
+  <use href="#tree" transform="translate(286 36) scale(.55)"/>
+  <use href="#tree" transform="translate(267 45) scale(.83)"/>
+  <use href="#tree" transform="translate(104 112) scale(.76)"/>
+  <use href="#tree" transform="translate(84 123) scale(.56)"/>
+  <use href="#tree" transform="translate(453 110) scale(.84)"/>
+  <use href="#tree" transform="translate(475 108) scale(.65)"/>
+  <use href="#tree" transform="translate(251 193) scale(.7)"/>
+  <g transform="translate(171 79)">
+    <path d="M0 0v-30l46-19v30ZM134 53V23l46-18v30Z" fill="#45778a"/>
+    <path d="M0-30 23-21V9L0 0ZM134 23v30l28 12V35Z" fill="#234258"/>
+    <use href="#rail" x="34" y="-50"/>
+    <path d="m-7-35 41-16 180 72-41 16Z" fill="#538099" stroke="#9cbfca"/>
+    <path d="m-7-35 180 72v9L-7-26Z" fill="#1c455e" stroke="#416080"/>
+    <path d="m173 37 41-16v9l-41 16Z" fill="#889eae"/>
+    <use href="#rail" x="-7" y="-35"/>
+    <path d="m12-43 183 73" stroke="#e2dac2" stroke-dasharray="12 8" stroke-width="1.5"/>
+  </g>
+  <g transform="translate(254 87)" stroke="#73ffe0">
+    <path d="M0 0-27 48H27Z" fill="#34fcc6" stroke="none" opacity=".18"/>
+    <ellipse cy="48" rx="40" ry="15" opacity=".35"/>
+    <ellipse cy="48" rx="29" ry="11" opacity=".7"/>
+    <ellipse cy="48" rx="16" ry="6"/>
+    <path d="M0-12v60" stroke-dasharray="3 4"/>
+    <rect x="-8" y="-17" width="16" height="16" rx="3" fill="#0b2c39"/>
+    <path d="m-4-8 8 3" stroke-width="3"/>
+  </g>
+  <g transform="translate(370 139)">
+    <path d="M0 0v-39" stroke="#84afba" stroke-width="4"/>
+    <rect x="-10" y="-72" width="20" height="47" rx="6" fill="#081924" stroke="#90c2c6" stroke-width="2"/>
+    <circle cy="-62" r="4.5" fill="#793d4d"/><circle cy="-49" r="4.5" fill="#836238"/>
+    <circle cy="-36" r="12" fill="#55ffd1" opacity=".16"/><circle cy="-36" r="5" fill="#64ffd4"/>
+  </g>
+  <g stroke="#5de5c4" stroke-linecap="round" stroke-width="2.4">
+    <path d="M236 26q18-16 36 0M243 33q11-10 22 0M250 40q4-4 8 0"/>
+  </g>
+</svg>
+
+  </section>
+  <nav aria-label="Experiments">
+    <a href="#load"><svg><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 1v3m6-3v3M9 20v3m6-3v3M1 9h3m-3 6h3M20 9h3m-3 6h3M9 9h6v6H9z"/></svg>CPU load</a>
+    <a href="#device"><svg><circle cx="12" cy="12" r="2"/><path d="M8 7q-5 5 0 10M16 7q5 5 0 10M5 4q-8 8 0 16M19 4q8 8 0 16"/></svg>ESP32 replay</a>
+    <a href="#cloud"><svg><path d="M7 19a5 5 0 0 1-1-10 7 7 0 0 1 13 1 4.5 4.5 0 0 1-1 9ZM12 10v3m0 2v1"/></svg>Cloud stall</a>
+    <a href="#forecast"><svg><path d="M2 16 9 9l5 4 8-9m-7 0h7v7M2 21h20"/></svg>Early warning</a>
+    <a href="#architecture"><svg><path d="M8 2h8v6H8zM2 16h8v6H2zm12 0h8v6h-8zm-2-8v4H6v4m6-4h6v4"/></svg>Architecture</a>
+  </nav>
+  <section id="experiment" aria-label="Experiment details"></section>
+  <footer>
+    <span>CanalGuard · QNX SDP 8.0 · x86_64 · VirtualBox · 2 vCPUs</span>
+    <a href="https://github.com/aarz24/canalguard-qnx-gateway/blob/main/docs/TUTORIAL.md" rel="noreferrer" target="_blank">Reproduce on QNX ↗</a>
+  </footer>
+</main>
+<dialog aria-labelledby="logtitle">
+  <div class="row"><h2 id="logtitle">Experiment logs</h2><button id="close" class="outline">Close ×</button></div>
+  <div class="row"><select id="files" aria-label="Log file"></select><span id="time"></span></div>
+  <pre id="logtext" tabindex="0"></pre>
+  <p>Embedded copy of each archived text file with normalized line endings. All times are in WIB (UTC+7).</p>
+</dialog>
+<noscript>Enable JavaScript to inspect the archived experiments. This page works offline.</noscript>
+<script id="archive" type="application/json">{"version":1,"units":{"p50":"us","p99":"us","max":"us","deadline":"us","rtt":"ms","t":"s since serial capture","distance":"cm","rate":"cm/min"},"sources":{"stress":{"file":"docs/results/stress.txt","time":"2026-12-10 03:40 WIB","raw":"# stress.sh on QNX 8.0 (VirtualBox 7.2, VT-x, 2 vCPU), 2026-12-10 03:40 WIB, exit 1\n== baseline: real-time priorities, no load ==\nPASS flood      node 21: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 504 max 1789 us | decision max 531 us\n  arrival times from io-sock: 183 of 183 packets; longest socket-buffer wait 305 us\n  arrival times from io-sock: 386 of 386 packets; longest socket-buffer wait 351 us\n  arrival times from io-sock: 585 of 585 packets; longest socket-buffer wait 518 us\nfinal: 600 decisions | latency p50 223 us, p99 451 us, p99.9 591 us, max 591 us, mean 237 us | misses 0 (deadline 10000 us)\n  arrival times from io-sock: 600 of 600 packets; longest socket-buffer wait 518 us\n== CPU load: real-time priorities ==\ncg-hog: 2 busy threads at SCHED_FIFO 15 for 31 s (io-sock at 21)\ncg-hog: stopped after 31 s\nPASS flood      node 22: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 593 max 30747 us | decision max 1213 us\n  arrival times from io-sock: 600 of 600 packets; longest socket-buffer wait 1189 us\n  arrival times from io-sock: 600 of 600 packets; longest socket-buffer wait 1189 us\nfinal: 600 decisions | latency p50 322 us, p99 622 us, p99.9 30549 us, max 30549 us, mean 371 us | misses 1 (deadline 10000 us)\n  arrival times from io-sock: 600 of 600 packets; longest socket-buffer wait 1189 us\n== CPU load: real-time priorities OFF (canalguardd -N) ==\ncg-hog: 2 busy threads at SCHED_FIFO 15 for 31 s (io-sock at 21)\ncg-hog: stopped after 31 s\nFAIL flood      node 23: sent 600 (corrupted 0), replies 0, timeouts 600, bad 0, wrong-ack 0, answered-corrupt 0 | levels - | rtt avg 0 max 0 us | decision max 0 us\n  arrival times from io-sock: 0 of 0 packets; longest socket-buffer wait 0 us\nfinal: 2 decisions | latency p50 30010003 us, p99 30010003 us, p99.9 30010003 us, max 30010003 us, mean 29984616 us | misses 2 (deadline 10000 us)\n  arrival times from io-sock: 2 of 2 packets; longest socket-buffer wait 30009761 us\n== summary ==\nPASS baseline: 600 of 600 replies within 40 ms, 0 deadline misses\nFAIL CPU load, real-time priorities\nPASS CPU load, priorities OFF: the gateway stalled as expected (600 of 600 replies late or missing, 2 deadline misses)\nSTRESS: FAILED\n"},"stress-repeat":{"file":"docs/results/stress-repeat.txt","time":"2026-12-10 03:50-03:58 WIB","raw":"# stress.sh repeated 4 times on QNX 8.0 (VirtualBox 7.2, VT-x, 2 vCPU), 2026-12-10 03:50-03:58 WIB (summary lines only; full output of one run is in stress.txt)\n== repeat run 1 (exit 0) ==\nPASS flood      node 21: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 445 max 2058 us | decision max 746 us\nfinal: 600 decisions | latency p50 186 us, p99 332 us, p99.9 886 us, max 886 us, mean 198 us | misses 0 (deadline 10000 us)\nPASS flood      node 22: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 335 max 787 us | decision max 455 us\nfinal: 600 decisions | latency p50 213 us, p99 329 us, p99.9 560 us, max 560 us, mean 219 us | misses 0 (deadline 10000 us)\nFAIL flood      node 23: sent 600 (corrupted 0), replies 0, timeouts 600, bad 0, wrong-ack 0, answered-corrupt 0 | levels - | rtt avg 0 max 0 us | decision max 0 us\nfinal: 2 decisions | latency p50 30015961 us, p99 30015961 us, p99.9 30015961 us, max 30015961 us, mean 29990567 us | misses 2 (deadline 10000 us)\nPASS baseline: 600 of 600 replies within 40 ms, 0 deadline misses\nPASS CPU load, real-time priorities: 600 of 600 replies within 40 ms, 0 deadline misses\nPASS CPU load, priorities OFF: the gateway stalled as expected (600 of 600 replies late or missing, 2 deadline misses)\n== repeat run 2 (exit 0) ==\nPASS flood      node 21: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 447 max 1829 us | decision max 373 us\nfinal: 600 decisions | latency p50 189 us, p99 346 us, p99.9 798 us, max 798 us, mean 203 us | misses 0 (deadline 10000 us)\nPASS flood      node 22: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 327 max 504 us | decision max 265 us\nfinal: 600 decisions | latency p50 211 us, p99 279 us, p99.9 307 us, max 307 us, mean 215 us | misses 0 (deadline 10000 us)\nFAIL flood      node 23: sent 600 (corrupted 0), replies 0, timeouts 600, bad 0, wrong-ack 0, answered-corrupt 0 | levels - | rtt avg 0 max 0 us | decision max 0 us\nfinal: 2 decisions | latency p50 30009085 us, p99 30009085 us, p99.9 30009085 us, max 30009085 us, mean 29983748 us | misses 2 (deadline 10000 us)\nPASS baseline: 600 of 600 replies within 40 ms, 0 deadline misses\nPASS CPU load, real-time priorities: 600 of 600 replies within 40 ms, 0 deadline misses\nPASS CPU load, priorities OFF: the gateway stalled as expected (600 of 600 replies late or missing, 2 deadline misses)\n== repeat run 3 (exit 0) ==\nPASS flood      node 21: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 445 max 6810 us | decision max 334 us\nfinal: 600 decisions | latency p50 188 us, p99 339 us, p99.9 414 us, max 414 us, mean 202 us | misses 0 (deadline 10000 us)\nPASS flood      node 22: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 329 max 717 us | decision max 324 us\nfinal: 600 decisions | latency p50 212 us, p99 306 us, p99.9 398 us, max 398 us, mean 215 us | misses 0 (deadline 10000 us)\nFAIL flood      node 23: sent 600 (corrupted 0), replies 0, timeouts 600, bad 0, wrong-ack 0, answered-corrupt 0 | levels - | rtt avg 0 max 0 us | decision max 0 us\nfinal: 2 decisions | latency p50 30007179 us, p99 30007179 us, p99.9 30007179 us, max 30007179 us, mean 29982190 us | misses 2 (deadline 10000 us)\nPASS baseline: 600 of 600 replies within 40 ms, 0 deadline misses\nPASS CPU load, real-time priorities: 600 of 600 replies within 40 ms, 0 deadline misses\nPASS CPU load, priorities OFF: the gateway stalled as expected (600 of 600 replies late or missing, 2 deadline misses)\n== repeat run 4 (exit 0) ==\nPASS flood      node 21: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 442 max 2075 us | decision max 327 us\nfinal: 600 decisions | latency p50 186 us, p99 335 us, p99.9 385 us, max 385 us, mean 201 us | misses 0 (deadline 10000 us)\nPASS flood      node 22: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 328 max 581 us | decision max 255 us\nfinal: 600 decisions | latency p50 213 us, p99 285 us, p99.9 385 us, max 385 us, mean 215 us | misses 0 (deadline 10000 us)\nFAIL flood      node 23: sent 600 (corrupted 0), replies 0, timeouts 600, bad 0, wrong-ack 0, answered-corrupt 0 | levels - | rtt avg 0 max 0 us | decision max 0 us\nfinal: 2 decisions | latency p50 30008343 us, p99 30008343 us, p99.9 30008343 us, max 30008343 us, mean 29983268 us | misses 2 (deadline 10000 us)\nPASS baseline: 600 of 600 replies within 40 ms, 0 deadline misses\nPASS CPU load, real-time priorities: 600 of 600 replies within 40 ms, 0 deadline misses\nPASS CPU load, priorities OFF: the gateway stalled as expected (600 of 600 replies late or missing, 2 deadline misses)\n"},"real-node-cpu-load":{"file":"docs/results/real-node-cpu-load.txt","time":"2026-12-10 02:25 WIB","raw":"# Real sensor node under CPU load, 2026-12-10 02:25 WIB\n# ESP32 node -> WiFi -> QNX 8.0 VM (VirtualBox, VT-x). cg-hog: SCHED_FIFO 15 on both vCPUs for 30 s.\n# Times are seconds since the serial capture started; the load runs from about second 10 to 40.\n\n=== canalguardd with real-time priorities (alert 50, rx 40) ===\ncanalguardd running \ncg-hog: 2 busy threads at SCHED_FIFO 15 for 30 s (io-sock at 21)\ncg-hog: stopped after 30 s\n  load from capture second 10 to about 40\n  during the load (seconds 11-40): gateway replies 10, no reply 0, FALLBACK cycles 0\n  serial excerpt:\n      11.4  [GATEWAY]    #1023 -> HIJAU (threshold) | decided in 158 us | round trip 10 ms\n      11.5  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU\n      14.5  [GATEWAY]    #1024 -> HIJAU (threshold) | decided in 155 us | round trip 7 ms\n      14.5  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU\n      17.4  [GATEWAY]    #1025 -> HIJAU (threshold) | decided in 179 us | round trip 8 ms\n      17.4  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU\n      20.5  [GATEWAY]    #1026 -> HIJAU (threshold) | decided in 167 us | round trip 7 ms\n      20.5  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU\n      23.5  [GATEWAY]    #1027 -> HIJAU (threshold) | decided in 162 us | round trip 37 ms\n      23.5  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU\n      26.5  [GATEWAY]    #1028 -> HIJAU (threshold) | decided in 162 us | round trip 37 ms\n      26.5  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU\n      29.5  [GATEWAY]    #1029 -> HIJAU (threshold) | decided in 161 us | round trip 14 ms\n      29.5  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU\n\n=== canalguardd -N (every thread at priority 10) ===\ncanalguardd running -N\ncg-hog: 2 busy threads at SCHED_FIFO 15 for 30 s (io-sock at 21)\ncg-hog: stopped after 30 s\n  load from capture second 10 to about 40\n  during the load (seconds 11-40): gateway replies 0, no reply 9, FALLBACK cycles 6\n  serial excerpt:\n      11.8  [GATEWAY]    #1047 no reply within 300 ms (replies 784, timeouts 263, bad 0)\n      11.8  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU (last gateway reply)\n      14.7  [GATEWAY]    #1048 no reply within 300 ms (replies 784, timeouts 264, bad 0)\n      14.7  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU (last gateway reply)\n      17.8  [GATEWAY]    #1049 no reply within 300 ms (replies 784, timeouts 265, bad 0)\n      17.8  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU (last gateway reply)\n      20.8  [GATEWAY]    #1050 no reply within 300 ms (replies 784, timeouts 266, bad 0)\n      20.8  [ALERT]      mode FALLBACK | own HIJAU -> show HIJAU\n      23.8  [GATEWAY]    #1051 no reply within 300 ms (replies 784, timeouts 267, bad 0)\n      23.8  [ALERT]      mode FALLBACK | own HIJAU -> show HIJAU\n      26.8  [GATEWAY]    #1052 no reply within 300 ms (replies 784, timeouts 268, bad 0)\n      26.8  [ALERT]      mode FALLBACK | own HIJAU -> show HIJAU\n      29.8  [GATEWAY]    #1053 no reply within 300 ms (replies 784, timeouts 269, bad 0)\n      29.8  [ALERT]      mode FALLBACK | own HIJAU -> show HIJAU\n\n=== restore the real-time gateway ===\ncanalguardd running \n"},"real-node":{"file":"docs/results/real-node.txt","time":"2026-12-10 04:15 WIB","raw":"# Real ESP32 sensor node over WiFi -> QNX 8.0 gateway (VirtualBox, bridged), 2026-12-10 04:15 WIB, 300 s, cg-cloud uploading\n\n== /dev/canalguard/stats (gateway side) ==\ncanalguardd up 1309 s, deadline 10000 us\ndecisions 100, deadline misses 0\nlatency p50 280 us, p99 909 us, max 952 us, mean 322 us\npackets valid 100, stale 0, rejected 0, replies 100, send errors 0\nnode 1: HIJAU (threshold), online, 98.0 cm, seq 128, node mode GATEWAY\n\n== cg-cloud ==\ncg-cloud: PUT weather_station 200 in 0.02 s (node 1 seq 125, 98.0 cm, HIJAU)\ncg-cloud: POST weather_history 200 in 0.02 s\ncg-cloud: PUT weather_station 200 in 0.02 s (node 1 seq 126, 98.0 cm, HIJAU)\ncg-cloud: PUT weather_station 200 in 0.02 s (node 1 seq 127, 98.0 cm, HIJAU)\n\n== ESP32 serial log ==\nnode side: 100 replies, 0 without reply; decided in 127-874 us (median 186); round trip 6-44 ms (median 11)\n\nfirst lines:\n   2.4  [GATEWAY]    #29 -> HIJAU (threshold) | decided in 240 us | round trip 13 ms\n   2.5  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU\n   5.5  [GATEWAY]    #30 -> HIJAU (threshold) | decided in 146 us | round trip 8 ms\n   5.5  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU\n   8.4  [GATEWAY]    #31 -> HIJAU (threshold) | decided in 171 us | round trip 13 ms\n   8.4  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU\n  11.5  [GATEWAY]    #32 -> HIJAU (threshold) | decided in 186 us | round trip 13 ms\n  11.5  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU\n  14.4  [GATEWAY]    #33 -> HIJAU (threshold) | decided in 211 us | round trip 13 ms\n  14.4  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU\n  17.5  [GATEWAY]    #34 -> HIJAU (threshold) | decided in 175 us | round trip 16 ms\n  17.5  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU\n"},"cloud_check":{"file":"docs/results/cloud_check.txt","time":"2026-12-10 03:40 WIB","raw":"# cloud_check.sh on QNX 8.0 (VirtualBox 7.2, VT-x, 2 vCPU), 2026-12-10 03:40 WIB, exit 0\nPASS flood      node 41: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 want 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 381 max 1410 us | decision max 350 us\nfinal: 600 decisions | latency p50 192 us, p99 374 us, p99.9 470 us, max 470 us, mean 203 us | misses 0 (deadline 10000 us)\n--- cg-cloud log (excerpt) ---\n      1 cg-cloud: pid 158740506, every 1 s from /dev/canalguard-test/status (dry run); SIGUSR1 toggles a 10 s simulated stall\n      1 cg-cloud: dry run, would PUT weather_station (distance 80.0 cm, HIJAU)\n      1 cg-cloud: dry run, would PUT weather_station (distance 78.0 cm, HIJAU)\n      1 cg-cloud: dry run, would PUT weather_station (distance 76.0 cm, HIJAU)\n      1 cg-cloud: dry run, would PUT weather_station (distance 74.0 cm, HIJAU)\n      1 cg-cloud: dry run, would PUT weather_station (distance 72.0 cm, HIJAU)\n      1 cg-cloud: simulated network stall, 10 s\n      1 cg-cloud: dry run, would PUT weather_station (distance 70.0 cm, HIJAU)\n      1 cg-cloud: simulated network stall, 10 s\n      1 cg-cloud: dry run, would PUT weather_station (distance 49.9 cm, KUNING)\n      1 cg-cloud: dry run, would PUT weather_station (distance 45.9 cm, KUNING)\n      1 cg-cloud: pid 158793754, every 1 s from /dev/canalguard-test/status (dry run); SIGUSR1 toggles a 10 s simulated stall\nPASS 600 replies within 40 ms while cg-cloud was stalled, killed and restarted\nPASS 0 deadline misses\nPASS cg-cloud did stall\nPASS cg-cloud was restarted after being killed\nPASS cg-cloud read node 41 through devctl\nCLOUD CHECK: ALL PASSED\n"},"e2e":{"file":"docs/results/e2e.txt","time":"2026-12-10 03:40 WIB","raw":"# e2e.sh on QNX 8.0 (VirtualBox 7.2, VT-x, 2 vCPU), 2026-12-10 03:40 WIB, exit 0\nPASS steady     node 11: sent 50 (corrupted 0), replies 50, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0 want 0 | rtt avg 352 max 782 us | decision max 328 us\nPASS flood      node 12: sent 120 (corrupted 0), replies 120, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 want 0,1,2 | first warning at 49.7 cm (threshold) | rtt avg 320 max 925 us | decision max 340 us\nPASS recede     node 13: sent 120 (corrupted 0), replies 120, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 2,1,0 want 2,1,0 | first warning at 20.0 cm (threshold) | rtt avg 334 max 1182 us | decision max 378 us\nPASS noisy      node 14: sent 200 (corrupted 0), replies 200, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1 want 0,1 | first warning at 49.6 cm (threshold) | rtt avg 312 max 1120 us | decision max 302 us\nPASS flood      node 15: sent 120 (corrupted 14), replies 106, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 want 0,1,2 | first warning at 49.7 cm (threshold) | rtt avg 309 max 678 us | decision max 280 us\nPASS dropout    node 16: sent 40 (corrupted 0), replies 40, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 1 want 1 | first warning at 45.0 cm (threshold) | rtt avg 363 max 1246 us | decision max 289 us\nPASS dropout    node 17: sent 40 (corrupted 0), replies 40, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 1 want 1 | first warning at 45.0 cm (threshold) | rtt avg 350 max 678 us | decision max 293 us\nPASS flood-slow node 18: sent 276 (corrupted 0), replies 276, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 want 0,1,2 | first warning at 69.6 cm (predictive) | rtt avg 343 max 1681 us | decision max 1037 us\nPASS offline   node 17: node 17: OFFLINE after 10.3 s without telemetry (level KUNING kept)\nnode 17: OFFLINE after 10.3 s without telemetry (level KUNING kept)\nPASS online    node 17: node 17: back ONLINE after 11.1 s of silence\nPASS early     node 18: node 18: HIJAU -> KUNING at 69.6 cm (predictive), rising 4.0 cm/min, MERAH in ~9.9 min, decided and sent in 183 us\n--- gateway log (tail) ---\nnode 18: KUNING -> MERAH at 30.0 cm (threshold), rising 4.0 cm/min, MERAH in ~0.0 min, decided and sent in 139 us\nfinal: 952 decisions | latency p50 158 us, p99 347 us, p99.9 1109 us, max 1109 us, mean 178 us | misses 0 (deadline 10000 us)\n  packets: 952 valid, 0 stale, 14 rejected (size 0, magic 0, version 2, crc 12, range 0) | replies 952, send errors 0 | ring overflow 0, pulse errors 0, dropped log lines 0\n  arrival times from io-sock: 952 of 952 packets; longest socket-buffer wait 996 us\n  cg-alert effective priority while handling packets: 50\n  node 11: HIJAU (threshold), OFFLINE, last 79.9 cm, seq 50\n  node 12: MERAH (threshold), OFFLINE, last 20.0 cm, seq 120\n  node 13: HIJAU (threshold), OFFLINE, last 80.0 cm, seq 120\n  node 14: KUNING (threshold), OFFLINE, last 51.8 cm, seq 200, rising 7.6 cm/min, MERAH in ~2.9 min\n  node 15: MERAH (threshold), OFFLINE, last 20.0 cm, seq 120\n  node 16: KUNING (threshold), OFFLINE, last 45.0 cm, seq 40\n  node 17: KUNING (threshold), OFFLINE, last 45.0 cm, seq 40\n  node 18: MERAH (threshold), online, last 25.0 cm, seq 276, rising 4.0 cm/min, MERAH in ~0.0 min\ncanalguardd: stopped by signal 15\nE2E: ALL PASSED\n"}},"load":[{"baseline":{"node":21,"sent":600,"replies":600,"timeouts":0,"decisions":600,"p50":223,"p99":451,"max":591,"misses":0,"deadline":10000},"on":{"node":22,"sent":600,"replies":600,"timeouts":0,"decisions":600,"p50":322,"p99":622,"max":30549,"misses":1,"deadline":10000},"off":{"node":23,"sent":600,"replies":0,"timeouts":600,"decisions":2,"p50":30010003,"p99":30010003,"max":30010003,"misses":2,"deadline":10000},"source":"stress"},{"baseline":{"node":21,"sent":600,"replies":600,"timeouts":0,"decisions":600,"p50":186,"p99":332,"max":886,"misses":0,"deadline":10000},"on":{"node":22,"sent":600,"replies":600,"timeouts":0,"decisions":600,"p50":213,"p99":329,"max":560,"misses":0,"deadline":10000},"off":{"node":23,"sent":600,"replies":0,"timeouts":600,"decisions":2,"p50":30015961,"p99":30015961,"max":30015961,"misses":2,"deadline":10000},"source":"stress-repeat"},{"baseline":{"node":21,"sent":600,"replies":600,"timeouts":0,"decisions":600,"p50":189,"p99":346,"max":798,"misses":0,"deadline":10000},"on":{"node":22,"sent":600,"replies":600,"timeouts":0,"decisions":600,"p50":211,"p99":279,"max":307,"misses":0,"deadline":10000},"off":{"node":23,"sent":600,"replies":0,"timeouts":600,"decisions":2,"p50":30009085,"p99":30009085,"max":30009085,"misses":2,"deadline":10000},"source":"stress-repeat"},{"baseline":{"node":21,"sent":600,"replies":600,"timeouts":0,"decisions":600,"p50":188,"p99":339,"max":414,"misses":0,"deadline":10000},"on":{"node":22,"sent":600,"replies":600,"timeouts":0,"decisions":600,"p50":212,"p99":306,"max":398,"misses":0,"deadline":10000},"off":{"node":23,"sent":600,"replies":0,"timeouts":600,"decisions":2,"p50":30007179,"p99":30007179,"max":30007179,"misses":2,"deadline":10000},"source":"stress-repeat"},{"baseline":{"node":21,"sent":600,"replies":600,"timeouts":0,"decisions":600,"p50":186,"p99":335,"max":385,"misses":0,"deadline":10000},"on":{"node":22,"sent":600,"replies":600,"timeouts":0,"decisions":600,"p50":213,"p99":285,"max":385,"misses":0,"deadline":10000},"off":{"node":23,"sent":600,"replies":0,"timeouts":600,"decisions":2,"p50":30008343,"p99":30008343,"max":30008343,"misses":2,"deadline":10000},"source":"stress-repeat"}],"device":{"runs":[{"replies":10,"timeouts":0,"fallback":0,"events":[{"t":11.4,"kind":"GATEWAY","message":"#1023 -> HIJAU (threshold) | decided in 158 us | round trip 10 ms","seq":1023,"rtt":10},{"t":11.5,"kind":"ALERT","message":"mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU","mode":"GATEWAY","command":"HIJAU"},{"t":14.5,"kind":"GATEWAY","message":"#1024 -> HIJAU (threshold) | decided in 155 us | round trip 7 ms","seq":1024,"rtt":7},{"t":14.5,"kind":"ALERT","message":"mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU","mode":"GATEWAY","command":"HIJAU"},{"t":17.4,"kind":"GATEWAY","message":"#1025 -> HIJAU (threshold) | decided in 179 us | round trip 8 ms","seq":1025,"rtt":8},{"t":17.4,"kind":"ALERT","message":"mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU","mode":"GATEWAY","command":"HIJAU"},{"t":20.5,"kind":"GATEWAY","message":"#1026 -> HIJAU (threshold) | decided in 167 us | round trip 7 ms","seq":1026,"rtt":7},{"t":20.5,"kind":"ALERT","message":"mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU","mode":"GATEWAY","command":"HIJAU"},{"t":23.5,"kind":"GATEWAY","message":"#1027 -> HIJAU (threshold) | decided in 162 us | round trip 37 ms","seq":1027,"rtt":37},{"t":23.5,"kind":"ALERT","message":"mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU","mode":"GATEWAY","command":"HIJAU"},{"t":26.5,"kind":"GATEWAY","message":"#1028 -> HIJAU (threshold) | decided in 162 us | round trip 37 ms","seq":1028,"rtt":37},{"t":26.5,"kind":"ALERT","message":"mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU","mode":"GATEWAY","command":"HIJAU"},{"t":29.5,"kind":"GATEWAY","message":"#1029 -> HIJAU (threshold) | decided in 161 us | round trip 14 ms","seq":1029,"rtt":14},{"t":29.5,"kind":"ALERT","message":"mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU","mode":"GATEWAY","command":"HIJAU"}]},{"replies":0,"timeouts":9,"fallback":6,"events":[{"t":11.8,"kind":"GATEWAY","message":"#1047 no reply within 300 ms (replies 784, timeouts 263, bad 0)","seq":1047,"rtt":null},{"t":11.8,"kind":"ALERT","message":"mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU (last gateway reply)","mode":"GATEWAY","command":"HIJAU"},{"t":14.7,"kind":"GATEWAY","message":"#1048 no reply within 300 ms (replies 784, timeouts 264, bad 0)","seq":1048,"rtt":null},{"t":14.7,"kind":"ALERT","message":"mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU (last gateway reply)","mode":"GATEWAY","command":"HIJAU"},{"t":17.8,"kind":"GATEWAY","message":"#1049 no reply within 300 ms (replies 784, timeouts 265, bad 0)","seq":1049,"rtt":null},{"t":17.8,"kind":"ALERT","message":"mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU (last gateway reply)","mode":"GATEWAY","command":"HIJAU"},{"t":20.8,"kind":"GATEWAY","message":"#1050 no reply within 300 ms (replies 784, timeouts 266, bad 0)","seq":1050,"rtt":null},{"t":20.8,"kind":"ALERT","message":"mode FALLBACK | own HIJAU -> show HIJAU","mode":"FALLBACK","command":"HIJAU"},{"t":23.8,"kind":"GATEWAY","message":"#1051 no reply within 300 ms (replies 784, timeouts 267, bad 0)","seq":1051,"rtt":null},{"t":23.8,"kind":"ALERT","message":"mode FALLBACK | own HIJAU -> show HIJAU","mode":"FALLBACK","command":"HIJAU"},{"t":26.8,"kind":"GATEWAY","message":"#1052 no reply within 300 ms (replies 784, timeouts 268, bad 0)","seq":1052,"rtt":null},{"t":26.8,"kind":"ALERT","message":"mode FALLBACK | own HIJAU -> show HIJAU","mode":"FALLBACK","command":"HIJAU"},{"t":29.8,"kind":"GATEWAY","message":"#1053 no reply within 300 ms (replies 784, timeouts 269, bad 0)","seq":1053,"rtt":null},{"t":29.8,"kind":"ALERT","message":"mode FALLBACK | own HIJAU -> show HIJAU","mode":"FALLBACK","command":"HIJAU"}]}],"baseline":{"p99":909,"median":11}},"cloud":{"node":41,"sent":600,"replies":600,"timeouts":0,"decisions":600,"p50":192,"p99":374,"max":470,"misses":0,"deadline":10000,"pids":["158740506","158793754"],"delay":10},"forecast":{"start":80,"rate":4.0,"predictive":69.6,"threshold":50,"red":30.0,"lead_s":294}}</script>
+<script>"use strict";
+const $ = selector => document.querySelector(selector);
+const evidence = JSON.parse($("#archive").textContent);
+const pages = {
+  load: ["Can flood warnings survive CPU overload?", "A simulated sensor sent 20 readings per second. With both CPUs saturated, we compared two sets of QNX thread priorities.", "stress"],
+  device: ["What if the gateway stops replying?", "Two real ESP32 captures under the same CPU load show when the sensor switches to local thresholds. Replay the serial output side by side.", "real-node-cpu-load"],
+  cloud: ["Does a stalled upload delay a reply?", "A simulated sensor kept sending readings while a separate uploader process stalled, stopped and restarted on QNX.", "cloud_check"],
+  forecast: ["How early can a warning arrive?", "A simulated canal rises at a steady four centimeters per minute. The closer the surface gets to the sensor, the smaller the measured distance.", "e2e"],
+  architecture: ["Where does the warning happen?", "The ESP32 can act locally. A QNX gateway adds predictive warnings while a separate process handles cloud updates.", "real-node"]
+};
+const fmt = n => n.toLocaleString("en-US");
+const micros = n => fmt(n) + " µs";
+const clock = n => Math.floor(n / 60) + ":" + String(n % 60).padStart(2,"0");
+const stat = (title, value, description) => `<div><span class="label">${title}</span><div class="stat">${value}</div><p class="small">${description}</p></div>`;
+const item = (no, title, description) => `<div class="event"><span class="step">${no}</span><div><strong>${title}</strong><small>${description}</small></div></div>`;
+const card = html => $("#experiment").innerHTML = '<div class="card">' + html + '</div>';
+let cancel = () => {};
+let route;
+
+function load() {
+  const rows = evidence.load;
+  card(`<div class="row"><div><h2>Replies within 40 ms</h2>
+        <p class="small">Simulator round trip · 30 seconds per trial · 2 vCPUs</p></div>
+        <select id="trial" aria-label="Choose a scheduling trial"><option value="-1">All five trials</option>
+        ${rows.map((_, i) => `<option value="${i}">Trial 0${i + 1}</option>`).join("")}</select></div>
+        <div id="comparison" aria-live="polite"></div>
+        <details><summary>Inspect latency and all five trials</summary>
+        <div class="table" tabindex="0">
+          <table aria-label="Scheduling trials. Latencies in microseconds with priorities enabled.">
+            <thead><tr><th>Trial</th><th>Idle replies</th><th>RT on</th><th>RT off</th><th>RT p50</th><th>RT p99</th><th>RT peak</th><th>RT misses</th></tr></thead>
+            <tbody>${rows.map(({baseline,on,off},i) => `<tr><td>0${i+1}</td><td>${baseline.replies}/${baseline.sent}</td>
+               <td class="mint">${on.replies}/${on.sent}</td><td class="red">${off.replies}/${off.sent}</td>
+               <td>${micros(on.p50)}</td><td>${micros(on.p99)}</td><td>${micros(on.max)}</td>
+               <td class="${on.misses ? "gold" : ""}">${on.misses}</td></tr>`).join("")}</tbody>
+          </table>
+        </div>
+        <p class="small">The idle baseline had real-time priorities enabled and no load. In the loaded tests, priority-15 tasks ran on each CPU. The simulator ran at 30, the network stack at 21. With priorities disabled, the gateway ran below the load at 10. Late or missing replies count as timeouts.</p>
+        <p class="small">RT latency runs from packet arrival at io-sock to the return of sendto(). It excludes the physical sensor and display. The first run failed its strict zero-miss check. The cause of the outlier is unconfirmed. A VM cannot establish a hardware timing guarantee.</p>
+        </details>`);
+  const update = () => {
+    const index = Number($("#trial").value);
+    const group = index === -1 ? rows : [rows[index]];
+    const sum = (mode, field) => group.reduce((total,row) => total + row[mode][field], 0);
+    const comparison = (key,label,detail,color) => {
+      const total = sum(key,"sent"), replies = sum(key,"replies");
+      const rate = Math.round(replies / total * 100);
+      return `<div style="--hue:var(--${color});--value:${rate}%">
+        <h3>${label}</h3><div class="metric"><strong>${rate}%</strong><span>${fmt(replies)} / ${fmt(total)} replies</span></div>
+        <div class="bar" aria-hidden="true"></div><p class="small">${detail}</p></div>`;
+    };
+    const total = sum("on","decisions"), missed = sum("on","misses");
+    $("#comparison").innerHTML = `<div class="split">
+      ${comparison("on","Real-time priorities on","Alert at 50 and receiver at 40, above the load at 15.","mint")}
+      ${comparison("off","Real-time priorities off","Both threads at 10, below the load at 15.","red")}</div>
+      <p class="note"><strong>${fmt(total - missed)} of ${fmt(total)}</strong> real-time decisions also met the gateway’s separate 10 ms internal deadline.
+      ${missed ? "One took 30.549 ms, still inside the simulator’s 40 ms window." : "There were no internal deadline misses in this trial."}</p>`;
+  };
+  $("#trial").onchange = update;
+  update();
+}
+
+// A common transport keeps each replay paused on entry. Never advance on hidden tabs.
+function transport(start, end, step, format, draw) {
+  const slider = $("#seek");
+  const button = $("#play");
+  const speed = $("#speed");
+  slider.min = start;
+  slider.max = end;
+  slider.step = step;
+  slider.value = start;
+  let timer;
+  const render = () => {
+    const t = slider.valueAsNumber;
+    $("#elapsed").textContent = format(t);
+    slider.setAttribute("aria-valuetext",format(t));
+    draw(t);
+  };
+  const pause = () => {
+    clearInterval(timer);
+    timer = null;
+    button.textContent = slider.valueAsNumber >= end ? "↺ Replay" : "▶ Play";
+  };
+  cancel = () => {
+    pause();
+    document.removeEventListener("visibilitychange",pause);
+  };
+  document.addEventListener("visibilitychange",pause);
+  slider.oninput = () => { pause(); render(); };
+  button.onclick = () => {
+    if (timer) return pause();
+    if (slider.valueAsNumber >= end) slider.value = start;
+    button.textContent = "Ⅱ Pause";
+    let position = slider.valueAsNumber, previous = performance.now();
+    timer = setInterval(() => {
+      const now = performance.now();
+      position += (now - previous) / 1000 * Number(speed.value);
+      previous = now;
+      slider.value = Math.min(end, position);
+      render();
+      if (slider.valueAsNumber >= end) pause();
+    }, 80);
+  };
+  render();
+}
+function controls(speeds) {
+  return `<div class="toolbar"><button id="play">▶ Play</button>
+    <input aria-label="Replay position" type="range" id="seek"><output id="elapsed" aria-live="off"></output>
+    <select id="speed" aria-label="Replay speed">${speeds.map(s => `<option value="${s}">${s}×</option>`).join("")}</select></div>`;
+}
+
+function device() {
+  const {runs,baseline} = evidence.device;
+  const fallback = runs[1].events.find(e => e.mode === "FALLBACK");
+  card(`<div class="row"><div><h2>ESP32 serial excerpts</h2><p class="small">Seconds since capture start</p></div>
+    <button class="outline" id="jump">Jump to fallback · ${fallback.t} s</button></div>
+    ${controls([1,2,4])}<div class="split">${runs.map((r,i) => `<div><h3>Priorities ${i ? "off" : "on"}</h3>
+    <p class="small">Full load window · ${r.replies}/${r.replies+r.timeouts} replies · ${r.fallback} fallback cycles</p>
+    <div id="serial${i}"></div></div>`).join("")}</div>
+    <p class="note">Each excerpt contains seven samples from a separate run. Readouts show the last observed values through the end of each excerpt. Display commands come from firmware logs. Mechanical movement was not measured.</p>
+    <details><summary>What counts as fallback?</summary>
+    <p class="small">The node waits 300 ms for a reply per cycle. It may reuse the last gateway warning until 10 seconds of silence have elapsed, then uses its own thresholds. The first logged fallback in the second capture is at 20.8 s.</p>
+    <p class="small">In a separate five-minute baseline, Wi-Fi round trip had a median of ${baseline.median} ms. Gateway latency at the 99th percentile was ${micros(baseline.p99)}. These exclude the physical display response.</p></details>`);
+  transport(11,29.8,0.1,t => t.toFixed(1) + " s", t => {
+    runs.forEach((run,i) => {
+      const recent = run.events.filter(event => event.t <= t);
+      const packet = recent.filter(e => e.kind === "GATEWAY").pop();
+      const alert = recent.filter(e => e.kind === "ALERT").pop();
+      const ended = t > run.events[run.events.length-1].t;
+      const blank = "No sample";
+      const stamp = e => e ? e.t.toFixed(1) + "s" : "—";
+      const mode = alert ? alert.mode === "FALLBACK" ? "Local fallback" : "Gateway mode" : blank;
+      const reply = packet ? packet.rtt == null ? "No reply in 300 ms" : packet.rtt + " ms round trip" : blank;
+      $("#serial"+i).innerHTML =
+        item(stamp(packet), reply, packet ? "Packet #" + packet.seq : "Waiting for an observation") +
+        item(stamp(alert), mode, alert ? "Display command · " + alert.command + " (green)" : "Waiting for a command") +
+        (ended ? '<p class="small">End of excerpt · no further samples</p>' : "");
+    });
+  });
+  $("#jump").onclick = () => {
+    $("#seek").value = fallback.t;
+    $("#seek").oninput();
+  };
+}
+
+function cloud() {
+  const c = evidence.cloud;
+  card(`<div class="row"><h2>Cloud process isolation</h2><span class="label">QNX measurement · dry run</span></div>
+      <div class="thirds">${stat("Replies within 40 ms",c.replies+" / "+c.sent,"Simulated input at 20 readings per second")}
+        ${stat("Gateway p99",micros(c.p99),"99th percentile · arrival to sendto()")}
+        ${stat("Deadline misses",c.misses,"Peak gateway latency of "+micros(c.max))}
+      </div>
+      <div class="timeline">
+        ${item("01","The uploader reads the gateway","Process " + c.pids[0] + " reads /dev/canalguard-test/status via devctl() at one-second intervals.")}
+        ${item("02","An upload stalls", "SIGUSR1 inserts a "+c.delay+"-second delay in the uploader. The alert thread keeps processing incoming packets.")}
+        ${item("03","The uploader restarts", "The test stops the uploader and starts process "+c.pids[1]+". The gateway runs throughout.")}
+      </div>
+      <p class="small">These are ordered observations and whole-run statistics. The excerpt has no per-event timestamps. This dry run exercised process isolation without contacting Firebase.</p>`);
+}
+
+function forecast() {
+  const f = evidence.forecast;
+  const elapsed = value => Math.round((f.start-value)/f.rate*60);
+  const early = elapsed(f.predictive), yellow = elapsed(f.threshold), red = elapsed(f.red);
+  card(`<div class="row"><h2>Simulated water rise</h2><span class="label">Reconstructed · node time</span></div>
+    ${controls([20,40,80])}
+    <div class="layout"><div>
+      <svg class="canal-chart" viewBox="0 0 430 222" role="img" aria-label="Simulated distance falls from 80 to 30 centimeters. The predictive warning arrives at 69.6 centimeters.">
+      <defs><linearGradient id="water" x2="0" y2="1"><stop stop-color="#188eac"/><stop offset="1" stop-color="#093850"/></linearGradient></defs>
+      <path d="M24 15h280v192H24Z" fill="#081622"/>
+      <rect x="24" id="waterline" width="280" fill="url(#water)"/>
+      <path d="M24 15v192h280V15" stroke="#546c82" fill="none" stroke-width="6"/>
+      <path d="M164 15v190" stroke="white" stroke-dasharray="2 5" opacity=".6"/>
+      <rect x="141" y="5" width="46" height="15" rx="4" fill="#b7cad9"/>
+      ${[[f.red,"Red","var(--red)"],[f.threshold,"Yellow","var(--gold)"],[f.predictive,"Early","var(--gold)"]].map(([n,title,color]) =>
+        `<g transform="translate(0 ${20+2*n})"><path d="M28 0H311" stroke="${color}" stroke-width="2" stroke-dasharray="6 5"/><text x="316" y="5" font-size="14" fill="${color}">${title} · ${n} cm</text></g>`).join("")}
+      <path id="surface" stroke="#8fe6ff" stroke-width="3"/>
+      </svg></div>
+      <div><div class="label">Distance to surface</div><div class="stat" id="distance"></div>
+      <h3 id="level"></h3><p class="small" id="reason"></p>
+      <div class="steps"><button data-jump="${early}">Predictive yellow <span>${clock(early)}</span></button>
+      <button data-jump="${yellow}">Local yellow threshold <span>${clock(yellow)}</span></button>
+      <button data-jump="${red}">Measured red threshold <span>${clock(red)}</span></button></div></div>
+    </div>
+    <p class="note"><strong>${clock(f.lead_s)} earlier</strong> than the 50 cm threshold in this scenario. The log records the predictive and red transitions. The water animation and elapsed times derive from the 80 cm start and ${f.rate} cm/min input ramp. Playback starts at 20× node time.</p>`);
+  transport(0,red,1,clock,t => {
+    const distance = f.start-t*f.rate/60;
+    const y = 20+2*distance;
+    $("#waterline").setAttribute("y",y);
+    $("#waterline").setAttribute("height",205-y);
+    $("#surface").setAttribute("d","M28 "+y+"H301");
+    $("#distance").textContent = distance.toFixed(1) + " cm";
+    $("#level").className = t < early ? "mint" : t < red ? "gold" : "red";
+    $("#level").textContent = t < early ? "Green · HIJAU" : t < yellow ? "Predictive yellow · KUNING" : t < red ? "Yellow · KUNING" : "Red · MERAH";
+    $("#reason").textContent = t < early ? "The surface is still far from the threshold." :
+      t < yellow ? "The estimated time to red is under ten minutes. The local threshold is still green." :
+      t < red ? "The sensor distance has reached the local warning band." : "Red requires a measured distance at or below 30 cm.";
+  });
+  document.querySelectorAll("[data-jump]").forEach(button => button.onclick = () => {
+    $("#seek").value = button.dataset.jump;
+    $("#seek").oninput();
+  });
+}
+
+function architecture() {
+  const nodes = [
+    ["ESP32 sensor","Every 3 s",35,36,"The sensor sends distance, its own level and validity flags over UDP. It chooses the higher of its local level and the current gateway warning."],
+    ["Receiver","FIFO 40",265,36,"The receiver checks packet format and CRC, enqueues valid telemetry and signals the alert thread with MsgSendPulse()."],
+    ["Alert thread","FIFO 50",265,144,"A fixed-priority QNX channel receives pulses. The thread applies thresholds and a rise-rate forecast, replies over UDP and checks connectivity on a 500 ms timer."],
+    ["Local display","ESP-NOW",35,144,"The sensor drives the three-color display over ESP-NOW. A forecast can raise yellow only. The sensor applies its own thresholds if the gateway disappears."],
+    ["Resource manager","Client priority",265,252,"A read of /dev/canalguard/status becomes a QNX message. The resource manager serves each request at the caller’s priority."],
+    ["Cloud uploader","Priority 10",35,252,"cg-cloud calls devctl() for a snapshot and sends it to Firebase over HTTPS. When the node falls back it can resume synchronous uploads itself."]
+  ];
+  card(`<div class="layout"><svg class="map" viewBox="0 0 475 350" role="img" aria-label="ESP32 telemetry flows to the receiver and alert thread, which replies to the sensor. A separate cloud uploader reads from the resource manager.">
+    <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#69b4c9"/></marker></defs>
+    <g stroke="#69b4c9" stroke-width="2" marker-end="url(#arrow)" fill="none">
+    <path d="M207 72H263"/><path d="M351 108V142"/><path d="M265 180H236V91H209"/><path d="M121 108V142"/><path d="M351 216V250"/><path d="M265 288H209"/></g>
+    ${nodes.map(([label,prio,x,y],i) => `<g transform="translate(${x} ${y})"><rect id="node${i}" width="172" height="72" rx="10" stroke-width="2"/>
+    <text x="86" y="30" fill="white" font-size="16" text-anchor="middle" font-weight="600">${label}</text>
+    <text x="86" y="53" fill="#95c5d3" font-size="14" text-anchor="middle">${prio}</text></g>`).join("")}</svg>
+    <div><h2>Explore the data path</h2><div class="steps">
+    ${nodes.map(([label,prio],i)=>`<button data-node="${i}">${label}<span>${prio}</span></button>`).join("")}</div>
+    <p id="explain" aria-live="polite"></p></div></div>`);
+  const buttons = document.querySelectorAll("[data-node]");
+  const select = index => {
+    buttons.forEach((button,i) => {
+      button.setAttribute("aria-pressed",i===index);
+      $("#node"+i).setAttribute("fill",i===index ? "#123c40" : "#102738");
+      $("#node"+i).setAttribute("stroke",i===index ? "#52e8c2" : "#284d61");
+    });
+    $("#explain").textContent = nodes[index][4];
+  };
+  buttons.forEach((button,i) => button.onclick = () => select(i));
+  select(2);
+}
+
+function navigate() {
+  cancel();
+  cancel = () => {};
+  const path = location.hash.slice(1);
+  route = Object.hasOwn(pages,path) ? path : "load";
+  const [title,intro] = pages[route];
+  $("#title").textContent = title;
+  $("#intro").textContent = intro;
+  document.querySelectorAll("nav a").forEach(link => {
+    if (link.hash === "#"+route) link.setAttribute("aria-current","page");
+    else link.removeAttribute("aria-current");
+  });
+  ({load,device,forecast,cloud,architecture})[route]();
+}
+for (const [name,source] of Object.entries(evidence.sources)) {
+  $("#files").add(new Option(source.file,name));
+}
+$("#files").onchange = () => {
+  const source = evidence.sources[$("#files").value];
+  $("#logtext").textContent = source.raw;
+  $("#logtext").scrollTop = 0;
+  $("#logtext").scrollLeft = 0;
+  $("#time").textContent = source.time;
+};
+$("#logs").onclick = () => {
+  $("#files").value = route === "load" && $("#trial").value > 0 ? "stress-repeat" : pages[route][2];
+  $("#files").onchange();
+  $("dialog").showModal();
+};
+$("#close").onclick = () => $("dialog").close();
+document.querySelectorAll("nav svg").forEach(icon => {
+  icon.setAttribute("aria-hidden","true");
+  icon.setAttribute("viewBox","0 0 24 24");
+});
+window.addEventListener("hashchange",navigate);
+navigate();
+</script>
+</body>
+</html>

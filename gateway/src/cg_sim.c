@@ -117,12 +117,12 @@ int main(int argc, char **argv)
     const char *host = "127.0.0.1";
     const char *scenario = "flood";
     const char *expect = NULL;
-    int port = (int)CG_PORT_GATEWAY;
+    int port = 5105; /* isolated test gateway */
     int period_ms = 100;
     int warp_ms = 0;
     int corrupt_pct = 0;
     int gap_ms = 12000;
-    int node_id = 1;
+    int node_id = 9;
     int quiet = 0;
     int steps_override = 0;
     float assert_cm = -1.0f;
@@ -151,6 +151,10 @@ int main(int argc, char **argv)
                     argv[0]);
             return 2;
         }
+    }
+    if (port < 1 || port > UINT16_MAX || port == CG_PORT_GATEWAY) {
+        fprintf(stderr, "use a test port (default 5105), port %u is reserved for hardware\n", CG_PORT_GATEWAY);
+        return 2;
     }
     int steps = 0;
     for (size_t i = 0; i < sizeof SCENARIOS / sizeof SCENARIOS[0]; i++)

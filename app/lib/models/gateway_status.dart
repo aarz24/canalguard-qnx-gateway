@@ -4,9 +4,26 @@
 // node is talking to the gateway (repo: canalguard-qnx-gateway).
 // When the gateway is out of the loop the node uploads by itself and the
 // "gateway" object disappears, or stops updating.
+enum GatewayFeed { active, fallback, stale, unknown }
+
+/// The sensor bit assignments in proto/canalguard_proto.h.
+enum StationSensor {
+  dht(1, 'DHT22'),
+  distance(2, 'Ultrasonik'),
+  light(4, 'Cahaya'),
+  wind(8, 'Angin'),
+  ads(16, 'ADS1115');
+
+  final int mask;
+  final String label;
+  const StationSensor(this.mask, this.label);
+
+  // Old firmware did not report flags. Treat those readings as unverified.
+  bool? valid(int? flags) => flags == null ? null : flags & mask != 0;
+}
+
 class GatewayStatus {
-  /// No upload for this long (Firebase server time) means the gateway is
-  /// out of the loop: cg-cloud uploads every 3 s.
+  /// Stale cloud telemetry alone cannot establish that the gateway failed.
   static const staleAfter = Duration(seconds: 15);
 
   final String os;
@@ -17,6 +34,7 @@ class GatewayStatus {
   final double riseCmMin;
   final double? etaMerahS; // null until the water clearly rises
   final String nodeMode; // GATEWAY or FALLBACK, as the node reported
+  final int? sensorFlags;
   final int nodeSeq;
   final int decisions;
   final int deadlineMisses;
@@ -35,6 +53,7 @@ class GatewayStatus {
     required this.riseCmMin,
     required this.etaMerahS,
     required this.nodeMode,
+    this.sensorFlags,
     required this.nodeSeq,
     required this.decisions,
     required this.deadlineMisses,
@@ -50,7 +69,11 @@ class GatewayStatus {
   static GatewayStatus? fromMap(Object? value) {
     if (value is! Map) return null;
     final level = value['level'];
-    if (level is! String || level.isEmpty) return null;
+    if (level is! String ||
+        !const ['HIJAU', 'KUNING', 'MERAH'].contains(level)) {
+      return null;
+    }
+    final flags = value['sensor_flags'];
     final updated = _int(value['updated_at']);
     final eta = value['eta_merah_s'];
     return GatewayStatus(
@@ -62,6 +85,7 @@ class GatewayStatus {
       riseCmMin: _double(value['rise_cm_min']),
       etaMerahS: eta is num && eta >= 0 ? eta.toDouble() : null,
       nodeMode: _str(value['node_mode'], '?'),
+      sensorFlags: flags is int && flags >= 0 ? flags : null,
       nodeSeq: _int(value['node_seq']),
       decisions: _int(value['decisions']),
       deadlineMisses: _int(value['deadline_misses']),
@@ -69,7 +93,8 @@ class GatewayStatus {
       latencyP99Us: _int(value['latency_p99_us']),
       latencyMaxUs: _int(value['latency_max_us']),
       uptimeS: _int(value['uptime_s']),
-      updatedAt: updated > 0 ? DateTime.fromMillisecondsSinceEpoch(updated) : null,
+      updatedAt:
+          updated > 0 ? DateTime.fromMillisecondsSinceEpoch(updated) : null,
     );
   }
 
@@ -80,14 +105,27 @@ class GatewayStatus {
     if (t == null) return null;
     final serverNow = deviceNow.add(Duration(milliseconds: serverOffsetMs));
     final a = serverNow.difference(t);
+    if (a < -staleAfter) return null;
     return a.isNegative ? Duration.zero : a;
   }
 
-  /// The gateway uploaded recently and the node is following it.
-  bool isLive(DateTime deviceNow, {int serverOffsetMs = 0}) {
+  GatewayFeed feed(DateTime deviceNow, {int serverOffsetMs = 0}) {
     final a = age(deviceNow, serverOffsetMs: serverOffsetMs);
-    return a != null && a <= staleAfter && nodeMode == 'GATEWAY';
+    if (a == null) return GatewayFeed.unknown;
+    if (a > staleAfter) return GatewayFeed.stale;
+    return switch (nodeMode) {
+      'GATEWAY' => GatewayFeed.active,
+      'FALLBACK' => GatewayFeed.fallback,
+      _ => GatewayFeed.unknown,
+    };
   }
+
+  bool isLive(DateTime deviceNow, {int serverOffsetMs = 0}) =>
+      feed(deviceNow, serverOffsetMs: serverOffsetMs) == GatewayFeed.active;
+
+  bool get distanceLost =>
+      source == 'sensor-lost' ||
+      StationSensor.distance.valid(sensorFlags) == false;
 
   /// Source of the decision, in Indonesian for the dashboard.
   String get sourceLabel => switch (source) {
@@ -100,7 +138,7 @@ class GatewayStatus {
   /// "Naik 4,0 cm/menit · MERAH dalam ±9,9 menit", or null without a clear rise.
   String? get forecastLabel {
     final eta = etaMerahS;
-    if (eta == null) return null;
+    if (eta == null || distanceLost) return null;
     final rise = riseCmMin.toStringAsFixed(1).replaceAll('.', ',');
     if (eta <= 0) return 'Naik $rise cm/menit · sudah di level MERAH';
     final mins = (eta / 60).toStringAsFixed(1).replaceAll('.', ',');
@@ -126,7 +164,8 @@ class GatewayStatus {
   }
 
   /// The decision as prompt lines for Gemini (Indonesian, like the rest of the prompt).
-  String get aiContext => '- Level peringatan: $level (diputuskan dari $sourceLabel)\n'
+  String get aiContext =>
+      '- Level peringatan: $level (diputuskan dari $sourceLabel)\n'
       '- ${forecastLabel ?? 'Tidak ada kenaikan air yang jelas'}\n'
       '- Latensi keputusan p99 ${formatUs(latencyP99Us)}; $deadlineMisses dari $decisions '
       'keputusan melewati tenggat ${deadlineUs ~/ 1000} ms\n';
@@ -139,5 +178,6 @@ class GatewayStatus {
 
   static int _int(Object? v) => v is num ? v.toInt() : 0;
   static double _double(Object? v) => v is num ? v.toDouble() : 0.0;
-  static String _str(Object? v, String fallback) => v is String && v.isNotEmpty ? v : fallback;
+  static String _str(Object? v, String fallback) =>
+      v is String && v.isNotEmpty ? v : fallback;
 }

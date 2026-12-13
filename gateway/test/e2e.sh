@@ -5,11 +5,19 @@ cd "$(dirname "$0")" || exit 1
 # Own port and node ids, so a real sensor node (id 1, port 5005) never mixes into the test.
 PORT=5105
 
-./canalguardd -p $PORT > gw.log 2>&1 < /dev/null &
+./canalguardd -p $PORT -r /dev/canalguard-test > gw.log 2>&1 < /dev/null &
 GW=$!
 sleep 1
+kill -0 "$GW" || { cat gw.log; exit 1; }
 
 fail=0
+./cg-sim -p 5005 -k 1 -q >/dev/null 2>&1
+if [ "$?" = 2 ]; then
+    echo "PASS simulator rejects the physical port"
+else
+    echo "FAIL simulator accepted the physical port"
+    fail=1
+fi
 run() {
     if ./cg-sim -q -p $PORT "$@"; then :; else fail=1; fi
 }

@@ -4,6 +4,8 @@
 #include "canalguard_proto.h"
 #include "cg_status.h"
 #include "cg_test.h"
+#include "cloud_payload.h"
+#include "gateway_core.h"
 
 static cg_status_t st;
 static char buf[8192];
@@ -32,6 +34,7 @@ static void sample(void)
     a->source = CG_SRC_PREDICTIVE;
     a->node_level = CG_LEVEL_HIJAU;
     a->node_mode = CG_MODE_GATEWAY;
+    a->flags = CG_FLAG_DHT_OK | CG_FLAG_ULTRASONIC_OK;
     a->seq = 77;
     a->age_ms = 1500;
     a->last_rtt_ms = 12;
@@ -83,6 +86,8 @@ static void json_has_every_field(void)
                       "\"source\": \"predictive\"") != NULL);
     CHECK(strstr(buf, "\"distance_cm\": 61.5, \"rise_cm_min\": 4.0, \"eta_merah_s\": 472,") != NULL);
     CHECK(strstr(buf, "\"battery_v\": 11.49") != NULL);
+    CHECK(strstr(buf, "\"sensor_flags\": 3,") != NULL);
+    CHECK(strstr(buf, "\"sensor_flags\": 0,") != NULL);
     CHECK(strstr(buf, "\"node_mode\": \"GATEWAY\", \"last_rtt_ms\": 12, \"seq\": 77}") != NULL);
     CHECK(strstr(buf, "{\"id\": 7, \"online\": false") != NULL);
     CHECK(strstr(buf, "\"source\": \"sensor-lost\"") != NULL);
@@ -91,6 +96,37 @@ static void json_has_every_field(void)
     CHECK(strstr(buf, "\"last_rtt_ms\": null") != NULL);
     CHECK(strstr(buf, "nan") == NULL);
     CHECK(strstr(buf, "inf") == NULL);
+}
+
+static void cloud_requires_fresh_pinned_node(void)
+{
+    sample();
+    CHECK(cg_cloud_node(&st, 1) == &st.node[0]);
+    CHECK(cg_cloud_node(&st, 9) == NULL);
+    st.node[1].online = 1; /* another node must never take over */
+    st.node[0].online = 0;
+    CHECK(cg_cloud_node(&st, 1) == NULL);
+    CHECK(cg_cloud_node(&st, 7) == &st.node[1]);
+    st.node[0].online = 1;
+    st.node[0].age_ms = CG_LINK_TIMEOUT_MS - 1;
+    CHECK(cg_cloud_node(&st, 1) != NULL);
+    st.node[0].age_ms++;
+    CHECK(cg_cloud_node(&st, 1) == NULL);
+}
+
+static void cloud_reports_sensor_health(void)
+{
+    sample();
+    char payload[1024];
+    CHECK(cg_cloud_payload(&st, &st.node[0], payload, sizeof payload) > 0);
+    CHECK(balanced(payload));
+    CHECK(strstr(payload, "\"gateway\":{\"os\":\"QNX 8.0\",\"node_id\":1,") != NULL);
+    CHECK(strstr(payload, "\"node_seq\":77,\"sensor_flags\":3,") != NULL);
+    CHECK(cg_cloud_payload(&st, &st.node[1], payload, sizeof payload) > 0);
+    CHECK(strstr(payload, "\"sensor_flags\":0,") != NULL);
+    CHECK(strstr(payload, "\"eta_merah_s\":null") != NULL);
+    CHECK(strstr(payload, "nan") == NULL);
+    CHECK_EQ(cg_cloud_payload(&st, &st.node[1], payload, 16), -1);
 }
 
 static void json_without_nodes(void)
@@ -135,6 +171,8 @@ static void text_summary(void)
 void test_status_all(void)
 {
     RUN(json_has_every_field);
+    RUN(cloud_requires_fresh_pinned_node);
+    RUN(cloud_reports_sensor_health);
     RUN(json_without_nodes);
     RUN(json_reports_a_short_buffer);
     RUN(node_count_is_clamped);

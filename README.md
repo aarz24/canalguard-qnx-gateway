@@ -1,17 +1,27 @@
-# CanalGuard QNX Gateway
+# CanalGuard • Real-time flood alerts on QNX 8.0
 
-A real-time flood-alert gateway for the CanalGuard canal monitor, running on QNX 8.0.
+**What happens when the warning has to get through, but the uploader cannot run?**
 
-An ESP32 sensor node measures the water in a canal and sends telemetry over UDP every 3 s.
-The gateway decides the alert level (HIJAU / KUNING / MERAH: green / yellow / red) on
-real-time QNX threads, forecasts the time until the water reaches MERAH, and replies within
-a millisecond. The node shows the level on a 3-color flood display. A separate low-priority
-process uploads everything to Firebase for the CanalGuard app, so a slow or dead network can't
-delay an alarm. If the gateway goes away, the node falls back to its own thresholds within
-10 s and keeps the display working.
+An ESP32 measures the distance to a canal's surface every three seconds. A QNX gateway can request an early yellow warning while the local threshold is still green. A second ESP32 drives a mechanical three-color display. The physical node keeps its own thresholds as a floor. Cloud uploads run separately from the QNX decision.
 
-**AI advises, QNX decides:** the app's Gemini analysis gets the gateway's decision as context
-and can never show a lower risk than the gateway decided.
+[Explore the experiment offline](viewer/index.html) · [Reproduce it on QNX](docs/TUTORIAL.md) · [Inspect the raw logs](docs/results/) · [Architecture](docs/ARCHITECTURE.md)
+
+Download **viewer/index.html** using GitHub's Download raw file button and open it locally. No account, device, network connection or libraries are needed for playback. The viewer is a record of experiments, not a live weather service. Regenerate it with `python viewer/build.py` or verify with `python viewer/build.py --check`.
+
+[![Two scheduling modes compared over five QNX trials](docs/experiment.png)](viewer/index.html)
+
+## The experiment
+
+On December 10, 2026, we ran both virtual CPUs under a controlled FIFO 15 load. A QNX simulator sent 600 packets per trial at 20 Hz. We repeated the comparison five times.
+
+| Same gateway and load | Simulator replies within 40 ms |
+|---|---:|
+| Alert and receiver at FIFO 50 and 40 | **3,000 / 3,000** |
+| Both at ordinary priority 10 (`-N`) | **0 / 3,000** |
+
+Separately, **2,999 / 3,000** priority-enabled decisions met our internal 10 ms target. One took 30.549 ms. The cause is unconfirmed. We time from packet arrival at `io-sock` to the return of `sendto()`. Neither metric measures time from a water-level change to mechanical movement.
+
+These are the original prototype measurements, before the uploader and test-isolation updates. This is a deliberately constructed scheduling experiment on a VM, not a comparison with another OS or a field safety guarantee.
 
 | | |
 |---|---|
@@ -22,14 +32,14 @@ and can never show a lower risk than the gateway decided.
 
 ## Results at a glance
 
-Measured on the target; details in [docs/TIMING.md](docs/TIMING.md), raw output in
+December 10 measurements on the target; details in [docs/TIMING.md](docs/TIMING.md), raw output in
 [docs/results/](docs/results/). Latency counts from the moment `io-sock` received the packet to
 `sendto()` returning; the deadline is 10 ms.
 
 | Test | Result |
 |---|---|
 | Real ESP32 node over WiFi, 300 s | 100 of 100 readings answered; latency p50 280 us, p99 909 us; 0 misses |
-| Both vCPUs saturated by a SCHED_FIFO 15 load, 5 runs | 2999 of 3000 decisions within 10 ms (one 30.5 ms outlier, most likely the Windows host) |
+| Both vCPUs saturated by a SCHED_FIFO 15 load, 5 runs | 2999 of 3000 decisions within 10 ms (one 30.5 ms outlier) |
 | Same load, real-time priorities off | 0 of 600 answered in time, every run |
 | `cg-cloud` stalled 10 s, killed, restarted | 600 of 600 answered within 40 ms, max 470 us |
 | `/dev/canalguard/status` read 7547 times at priority 10 | 600 of 600 answered, max 432 us |
@@ -68,82 +78,36 @@ The design, the forecast, the fallback rules and the network setup are described
 | `gateway/scripts/build-vm.ps1` | `mkqnximage --type=vbox` target image: root as the only user, SSH key login only (`--users`, `--ssh-ident`) |
 | `gateway/vm/post_start.custom` | mkqnximage startup snippet: starts `canalguardd` and the `cg-cloud` restart loop at boot |
 
-## What is new
+## What changed during the hackathon
 
-CanalGuard existed before the hackathon as an ESP32 sensor node, a 3-color display node and a
-Flutter app connected through Firebase. In that version the node decided alerts by itself and
-uploaded to Firebase in the same loop, so a slow upload delayed its next alert decision.
+The earlier CanalGuard prototype supplied the ESP32 sensor-reading code, three-color display, and Flutter app. The gateway project began in December 2026. This repository includes the new C gateway, wire protocol, cloud uploader, simulator, tests, image scripts, firmware integration, evidence viewer and lab tutorial. Firmware v2 reuses the sensing code and adds gateway commands, fallback and upload handoff. The display firmware is unchanged.
 
-Everything in this repository was written during the hackathon (first commit 2026-12-09):
-the QNX gateway, the wire protocol, `cg-cloud`, the simulator, load and test tools, the VM image
-scripts, and the sensor-node firmware v2. The firmware keeps v1's sensor-reading code and adds
-the gateway link, the fallback, the upload handoff and the background WiFi reconnect. The app's
-gateway card and the Gemini changes are new too; copies are in [app/](app/). The display node
-firmware is unchanged.
+The optional [Flutter companion integration](app/) adds a gateway card and context for Gemini. The native simulation works independently. Generated explanations are advisory and have no path to the actuator. Kiro and OpenAI Codex assisted development, tests and documentation. [Dependencies and acknowledgments](NOTICE.md).
 
-## Layout
+## Reproduce without hardware
 
-- `proto/`: UDP wire format shared by the ESP32 firmware and the gateway
-- `gateway/src/`: `canalguardd` (gateway), `cg-cloud` (Firebase uploader), `cg-sim` (simulated
-  sensor node), `cg-hog` (CPU load for tests), alert logic, rise-rate forecast, latency
-  histogram, lock-free ring, `/dev/canalguard` resource manager
-- `gateway/test/`: unit tests (host and QNX) and target scripts: `rt_check.sh`, `e2e.sh`,
-  `stress.sh`, `resmgr_check.sh`, `cloud_check.sh`
-- `gateway/scripts/`: PowerShell helpers to build and run the VM, deploy, and run the demo
-- `gateway/vm/`: mkqnximage snippet for the boot-time start
-- `firmware/sensor_node/`: ESP32 sensor-node firmware v2 (PlatformIO)
-- `app/`: the CanalGuard app's gateway card (Flutter), copied from the app repository
-- `tools/cg_probe.py`: sends telemetry from any PC and prints the gateway's replies
+Start with the [Windows and VirtualBox lab](docs/TUTORIAL.md). It uses an isolated gateway on **5105** with **/dev/canalguard-test**. The Python probe also uses 5105 and rejects the hardware port. The original on-device scripts and new lab runner should run one at a time. For portable checks use `make -C gateway host-test` with GCC, make and a POSIX shell such as w64devkit.
 
-## Build and run (Windows host)
+## Physical setup (optional)
 
-Requirements: QNX SDP 8.0 (here in `D:\qnx800`), VirtualBox 7.2, Windows OpenSSH, Python 3,
-and PlatformIO for the ESP32 firmware.
+After preparing the VM and building the binaries in the tutorial, provision a private test Firebase instance with restricted access if using cloud features. Omit both the CA download and cloud configuration for local gateway-only use. Never commit configuration, credentials or device footage containing them.
 
 ```powershell
-# One-time: SSH key the VM image will trust for root
-ssh-keygen -t ed25519 -f $env:USERPROFILE\.ssh\canalguard_qnx_ed25519 -C canalguard-qnx-vm
-
-. .\gateway\scripts\qnx-env.ps1            # QNX build environment (qcc, make, mkqnximage)
-make -C gateway qnx                        # cross-compile for QNX 8.0 x86_64
-.\gateway\scripts\build-vm.ps1 -Start      # build the image if needed, bridge NIC 2 to WiFi, boot headless
-.\gateway\scripts\get-cacert.ps1           # Mozilla CA bundle for cg-cloud (checked against its SHA-256)
-copy gateway\cloud.conf.example gateway\cloud.conf   # then set firebase_url
-.\gateway\scripts\deploy.ps1 -E2E          # copy to /data/canalguard, start, run e2e.sh
-ssh -F vm/ssh_config canalguard-vm sh /data/canalguard/rt_check.sh
+.\gateway\scripts\get-cacert.ps1
+Copy-Item gateway\cloud.conf.example gateway\cloud.conf  # configure locally before deploying
+.\gateway\scripts\deploy.ps1
+.\gateway\scripts\demo.ps1 -Port COM7   # substitute the actual sensor port
 ```
 
-After a deploy, the VM starts the gateway and the uploader by itself at every boot (logs in
-`/tmp/gw.log` and `/tmp/cloud.log`). `deploy.ps1` restarts them with the new binaries. For the
-four-window demo view (gateway in the foreground, sensor node log, cloud log, QNX shell):
+The boot snippet starts the gateway after deployment. Production telemetry uses node 1, UDP 5005 and `/dev/canalguard`. The uploader reads node 1 and ignores other sources by default. `sensor_flags` in the status and cloud payload indicates fresh sensors using [the protocol bitmask](proto/canalguard_proto.h). A missing flag field in older recordings means health is unknown.
 
-```powershell
-.\gateway\scripts\demo.ps1 -Port COM7
-```
+Sensor firmware requires PlatformIO. Copy `firmware/sensor_node/include/secrets.h.example` to `secrets.h`, fill in private settings and use `firmware/sensor_node/flash.ps1 -Port COM7` only when ready to replace the device firmware. See [network notes](docs/ARCHITECTURE.md). After ten seconds without gateway replies, the node switches to local operation on a subsequent cycle. Its fallback uploader can still delay the next sample.
 
-Without the ESP32, `cg-sim` on the VM or `tools\cg_probe.py` on the PC can play a sensor node:
-
-```powershell
-ssh -F vm/ssh_config canalguard-vm "cd /data/canalguard && ./cg-sim -n 9 -s flood-slow -w 3000 -t 50"
-python tools\cg_probe.py <vm-ip> --distance 80 45 28 60
-```
-
-Sensor node: copy `firmware/sensor_node/include/secrets.h.example` to `secrets.h`, fill it in,
-then run `.\firmware\sensor_node\flash.ps1 -Port COM7` (`-SlowCloudDemo` flashes the "before"
-demo build). The router must let the ESP32 and the PC reach each other (see the network notes
-in ARCHITECTURE.md).
-
-## Tests
-
-- **Host:** the alert logic, forecast, wire format, latency histogram, ring buffer and status
-  formatting are plain C; `make -C gateway host-test` runs 253 checks with any GCC.
-- **QNX:** the same checks as `/data/canalguard/cg_tests`, plus the target scripts in
-  `gateway/test/` (they use UDP port 5105 and `/dev/canalguard-test`, so they can run next to
-  the live gateway).
+In the revised firmware, a direct fallback upload includes top-level `sensor_flags`, `node_id`, `node_mode` and `node_level`. Firmware with no validity flags can repeat an earlier distance or substitute default weather data. Treat those measurements as unverified. The Dec 14 bench capture used the earlier firmware.
 
 ## Known limitations
 
-- **Open database rules.** The CanalGuard app's Firebase Realtime Database allows public reads
+- **Open database rules.** The legacy app’s checked-in database rules allow public reads
   and writes on `weather_station` and `weather_history` (unchanged from the original app), so
   anyone with the URL can write readings.
 - **Unauthenticated UDP.** CRC-32 catches corrupted packets, not forged ones. A device on the

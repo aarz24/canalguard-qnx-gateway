@@ -63,7 +63,9 @@ class _GatewayCardState extends State<GatewayCard> {
   Widget build(BuildContext context) {
     final s = widget.status;
     final now = widget.now();
-    final live = s != null && s.isLive(now, serverOffsetMs: widget.serverOffsetMs);
+    final feed = s?.feed(now, serverOffsetMs: widget.serverOffsetMs) ??
+        GatewayFeed.unknown;
+    final live = s != null && feed == GatewayFeed.active;
     final age = s?.age(now, serverOffsetMs: widget.serverOffsetMs);
     final accent = live ? levelColor(s.level) : AppTheme.subtext;
 
@@ -85,15 +87,19 @@ class _GatewayCardState extends State<GatewayCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _header(live),
+          _header(feed),
           const SizedBox(height: 14),
-          if (live) ..._liveBody(s, age ?? Duration.zero) else ..._fallbackBody(age),
+          if (live)
+            ..._liveBody(s, age ?? Duration.zero)
+          else
+            ..._unconfirmedBody(feed, age),
         ],
       ),
     );
   }
 
-  Widget _header(bool live) {
+  Widget _header(GatewayFeed feed) {
+    final live = feed == GatewayFeed.active;
     final color = live ? AppTheme.online : AppTheme.subtext;
     return Row(
       children: [
@@ -103,7 +109,8 @@ class _GatewayCardState extends State<GatewayCard> {
             color: AppTheme.colPres.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: const Icon(Icons.memory_rounded, size: 18, color: AppTheme.colPres),
+          child: const Icon(Icons.memory_rounded,
+              size: 18, color: AppTheme.colPres),
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -125,10 +132,16 @@ class _GatewayCardState extends State<GatewayCard> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(live ? Icons.circle : Icons.circle_outlined, size: 8, color: color),
+              Icon(live ? Icons.circle : Icons.circle_outlined,
+                  size: 8, color: color),
               const SizedBox(width: 6),
               Text(
-                live ? 'AKTIF' : 'TIDAK AKTIF',
+                switch (feed) {
+                  GatewayFeed.active => 'AKTIF',
+                  GatewayFeed.fallback => 'FALLBACK',
+                  GatewayFeed.stale => 'DATA LAMA',
+                  GatewayFeed.unknown => 'BELUM DIKETAHUI',
+                },
                 style: GoogleFonts.outfit(
                   color: color,
                   fontSize: 10,
@@ -170,7 +183,8 @@ class _GatewayCardState extends State<GatewayCard> {
           Expanded(
             child: Text(
               'Diputuskan dari ${s.sourceLabel}',
-              style: GoogleFonts.outfit(color: AppTheme.text, fontSize: 12, height: 1.3),
+              style: GoogleFonts.outfit(
+                  color: AppTheme.text, fontSize: 12, height: 1.3),
             ),
           ),
         ],
@@ -179,23 +193,39 @@ class _GatewayCardState extends State<GatewayCard> {
       Row(
         children: [
           Icon(
-            forecast != null ? Icons.trending_up_rounded : Icons.trending_flat_rounded,
+            forecast != null
+                ? Icons.trending_up_rounded
+                : Icons.trending_flat_rounded,
             size: 16,
             color: forecast != null ? AppTheme.warning : AppTheme.subtext,
           ),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              forecast ?? 'Tidak ada kenaikan air yang jelas',
+              s.distanceLost
+                  ? 'Prediksi dijeda. Menunggu pembacaan jarak.'
+                  : forecast ?? 'Tidak ada kenaikan air yang jelas',
               style: GoogleFonts.outfit(
                 color: forecast != null ? AppTheme.text : AppTheme.subtext,
                 fontSize: 12,
-                fontWeight: forecast != null ? FontWeight.w700 : FontWeight.w500,
+                fontWeight:
+                    forecast != null ? FontWeight.w700 : FontWeight.w500,
               ),
             ),
           ),
         ],
       ),
+      const SizedBox(height: 10),
+      if (s.sensorFlags == null)
+        const Text('Kesehatan sensor belum dilaporkan.')
+      else
+        Wrap(spacing: 10, runSpacing: 6, children: [
+          for (final sensor in StationSensor.values)
+            _sensorStatus(
+                sensor,
+                sensor.valid(s.sensorFlags) == true &&
+                    !(sensor == StationSensor.distance && s.distanceLost)),
+        ]),
       const SizedBox(height: 14),
       Row(
         children: [
@@ -216,17 +246,30 @@ class _GatewayCardState extends State<GatewayCard> {
     ];
   }
 
-  List<Widget> _fallbackBody(Duration? age) {
+  Widget _sensorStatus(StationSensor sensor, bool valid) {
+    final color = valid ? AppTheme.online : AppTheme.offline;
+    return Text('${sensor.label} · ${valid ? "OK" : "tidak tersedia"}',
+        style: GoogleFonts.outfit(
+            fontSize: 11, fontWeight: FontWeight.w700, color: color));
+  }
+
+  List<Widget> _unconfirmedBody(GatewayFeed feed, Duration? age) {
     return [
       Text(
-        'Gateway tidak terhubung. Node sensor memakai ambang batasnya sendiri (mode FALLBACK) '
-        'dan tetap menyalakan lampu peringatan.',
-        style: GoogleFonts.outfit(color: AppTheme.text, fontSize: 12, height: 1.35),
+        switch (feed) {
+          GatewayFeed.fallback =>
+            'Node melaporkan mode FALLBACK dengan ambang batas lokal.',
+          GatewayFeed.stale =>
+            'Pembaruan cloud terlambat. Mode node saat ini belum diketahui.',
+          _ => 'Belum ada laporan mode node yang dapat diverifikasi.',
+        },
+        style: GoogleFonts.outfit(
+            color: AppTheme.text, fontSize: 12, height: 1.35),
       ),
       if (age != null) ...[
         const SizedBox(height: 8),
         Text(
-          'Terakhir terlihat ${ageLabel(age)}',
+          'Terakhir terlihat ${ageLabel(age)} · ${widget.status!.level} (${widget.status!.sourceLabel})',
           style: GoogleFonts.outfit(color: AppTheme.subtext, fontSize: 10.5),
         ),
       ],
@@ -240,7 +283,10 @@ class _GatewayCardState extends State<GatewayCard> {
         children: [
           Text(
             label,
-            style: GoogleFonts.outfit(color: AppTheme.subtext, fontSize: 10, fontWeight: FontWeight.w600),
+            style: GoogleFonts.outfit(
+                color: AppTheme.subtext,
+                fontSize: 10,
+                fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 2),
           Text(
