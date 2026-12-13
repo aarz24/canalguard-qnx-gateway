@@ -1,14 +1,15 @@
 # Timing results
 
 Target: QNX 8.0 x86_64 in VirtualBox 7.2 with VT-x (Hyper-V off), 2 vCPUs, 1 GB, on an Intel
-Core i7-8665U laptop (Windows 10, High performance power plan). All numbers come from the
-scripts in `gateway/test/`, run on the target on 2026-12-10. Raw output is in `docs/results/`.
+Core i7-8665U laptop (Windows 10, High performance power plan). The original measurements below come from
+`gateway/test/` on 2026-12-10. The [December 14 repeat](#december-14-repeat) uses a separate
+VM and updated build. Raw output is in `docs/results/`.
 
 **Latency** is measured inside `canalguardd`, from the moment `io-sock` received the packet
 (`SO_TIMESTAMP` on the monotonic clock, so time waiting in the socket buffer counts) to
 `sendto()` returning in the alert thread. The **deadline** is 10 ms; a slower decision is a miss.
 
-## Summary
+## December 10 summary
 
 | Test | Decisions | p50 | p99 | max | Deadline misses |
 |---|---|---|---|---|---|
@@ -107,3 +108,34 @@ one packet every 3 s; we haven't measured that separately.
   under 1 ms. The home WiFi also drops the ESP32's packets for several seconds now and then
   (pings from the PC to the ESP32 are lost at the same moments); the node then switches to
   FALLBACK after 10 s, as designed.
+
+## December 14 repeat
+
+The [guest transcript](results/target-20261214.txt) covers the updated gateway at `05b055d`.
+QNX 8.0.0 x86_64 ran on two VirtualBox CPUs with 1 GB of RAM and an internal network.
+The simulator used loopback UDP 5105. Tests used `/dev/canalguard-test` and a dry-run
+uploader. No physical sensor, public network, Firebase account or SSH connection was required.
+The transcript comes from the guest serial console. Trailing spaces were trimmed and a separate
+recorder extension test was omitted at the marked line.
+
+All 287 checks passed. The initial accelerated rise produced 276 replies with no timeouts,
+predictive yellow at 69.6 cm and threshold red at 30.0 cm. Each three-second sensor step took
+100 ms in the replay. The early warning lead of 294 seconds is in simulated time.
+
+| Test | Observation |
+|---|---|
+| `e2e.sh` | 952 decisions, 0 internal misses |
+| `rt_check.sh` | 1,200 decisions, p99 401 µs, peak 1,466 µs, 0 misses. FIFO priorities 50 and 40 confirmed. |
+| `resmgr_check.sh` | Two readers made 10,029 reads. All 600 replies arrived within 40 ms. |
+| `cloud_check.sh` | 600 timely replies through an uploader stall, kill and restart. The dry-run payload preserved sensor validity flags. |
+| `stress.sh`, idle | 600 timely replies, peak internal latency 552 µs |
+| `stress.sh`, loaded with FIFO 50 and 40 | 600 timely replies, p99 364 µs, peak 850 µs, 0 internal misses |
+| `stress.sh`, loaded at priority 10 | 600 simulator timeouts. Only two decisions completed before shutdown and both missed 10 ms. |
+
+For the last three rows run `on -p 30f sh stress.sh` on an isolated test target as in
+[the tutorial](TUTORIAL.md). The simulator sends 20 packets per second. A FIFO 15 worker
+occupies each CPU in each loaded phase. Node 23's `FAIL flood` line records the expected
+priority-10 starvation. The script passes that control only after checking the load and
+the complete simulator count. A simulator timeout can mean a late or missing reply.
+This is one new trial. The five December 10 trials and their single internal deadline miss
+remain in the original summary.

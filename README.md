@@ -21,7 +21,9 @@ On December 10, 2026, we ran both virtual CPUs under a controlled FIFO 15 load. 
 
 Separately, **2,999 / 3,000** priority-enabled decisions met our internal 10 ms target. One took 30.549 ms. The cause is unconfirmed. We time from packet arrival at `io-sock` to the return of `sendto()`. Neither metric measures time from a water-level change to mechanical movement.
 
-These are the original prototype measurements, before the uploader and test-isolation updates. This is a deliberately constructed scheduling experiment on a VM, not a comparison with another OS or a field safety guarantee.
+These December 10 results come from a controlled scheduling experiment on a VM. They predate the uploader and test isolation updates. A physical deployment needs its own timing validation.
+
+**December 14 repeat on the updated build.** In a separate two-vCPU QNX 8.0 guest, 600 of 600 replies arrived within 40 ms with real-time priorities enabled. Zero of 600 arrived in time with them disabled. The enabled run had zero internal deadline misses and a peak of 850 µs. This single new trial uses simulated input and stays separate from the five trials above. [Inspect the guest transcript](docs/results/target-20261214.txt) or [read the test conditions](docs/TIMING.md#december-14-repeat).
 
 | | |
 |---|---|

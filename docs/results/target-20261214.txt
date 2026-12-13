@@ -1,0 +1,283 @@
+CANALGUARD   /   on-target lab     |     isolated virtual network
+QNX cg-proof 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Mon Dec 14 06:14:22 WIB 2026
+Local test traffic only. No Firebase and no live sensors.
+text_summary                                     ok
+
+287 checks, 0 failed
+Starting gateway   /   UDP 5105
+$ pidin -p canalguardd
+     pid tid name                         prio STATE          Blocked
+  368665   1 ./canalguardd                 10r SIGWAITINFO
+  368665   2 ./canalguardd                 50f RECEIVE        1
+  368665   3 ./canalguardd                 40f REPLY          188432
+  368665   4 ./canalguardd                 10r NANOSLEEP
+  368665   5 ./canalguardd                 10r RECEIVE        2
+$ ./cg-sim -n 9 -s flood-slow -w 3000 -t 100
+Simulated rise   |   4 cm/min   |   30x sensor clock
+$ cat /dev/canalguard-test/stats
+canalguardd up 6 s, deadline 10000 us
+decisions 21, deadline misses 0
+latency p50 148 us, p99 300 us, max 300 us, mean 169 us
+packets valid 21, stale 0, rejected 0, replies 21, send errors 0
+node 9: HIJAU (threshold), online, 76.0 cm, rising 4.0 cm/min, MERAH in ~11.5 min, seq 21, node mode GATEWAY
+$ cat /dev/canalguard-test/stats
+canalguardd up 8 s, deadline 10000 us
+decisions 41, deadline misses 0
+latency p50 142 us, p99 300 us, max 300 us, mean 160 us
+packets valid 41, stale 0, rejected 0, replies 41, send errors 0
+node 9: HIJAU (threshold), online, 72.0 cm, rising 4.0 cm/min, MERAH in ~10.5 min, seq 41, node mode GATEWAY
+$ cat /dev/canalguard-test/stats
+canalguardd up 10 s, deadline 10000 us
+decisions 62, deadline misses 0
+latency p50 146 us, p99 585 us, max 585 us, mean 169 us
+packets valid 62, stale 0, rejected 0, replies 62, send errors 0
+node 9: KUNING (predictive), online, 67.8 cm, rising 4.0 cm/min, MERAH in ~9.5 min, seq 62, node mode GATEWAY
+$ cat /dev/canalguard-test/stats
+canalguardd up 12 s, deadline 10000 us
+decisions 82, deadline misses 0
+latency p50 148 us, p99 585 us, max 585 us, mean 172 us
+packets valid 82, stale 0, rejected 0, replies 82, send errors 0
+node 9: KUNING (predictive), online, 63.8 cm, rising 4.0 cm/min, MERAH in ~8.4 min, seq 82, node mode GATEWAY
+$ cat /dev/canalguard-test/stats
+canalguardd up 14 s, deadline 10000 us
+decisions 103, deadline misses 0
+latency p50 148 us, p99 414 us, max 585 us, mean 173 us
+packets valid 103, stale 0, rejected 0, replies 103, send errors 0
+node 9: KUNING (predictive), online, 59.6 cm, rising 4.0 cm/min, MERAH in ~7.4 min, seq 103, node mode GATEWAY
+$ cat /dev/canalguard-test/stats
+canalguardd up 16 s, deadline 10000 us
+decisions 123, deadline misses 0
+latency p50 153 us, p99 414 us, max 585 us, mean 173 us
+packets valid 123, stale 0, rejected 0, replies 123, send errors 0
+node 9: KUNING (predictive), online, 55.6 cm, rising 4.0 cm/min, MERAH in ~6.4 min, seq 123, node mode GATEWAY
+$ cat /dev/canalguard-test/stats
+canalguardd up 18 s, deadline 10000 us
+decisions 144, deadline misses 0
+latency p50 153 us, p99 414 us, max 585 us, mean 171 us
+packets valid 144, stale 0, rejected 0, replies 144, send errors 0
+node 9: KUNING (predictive), online, 51.4 cm, rising 4.0 cm/min, MERAH in ~5.4 min, seq 144, node mode GATEWAY
+$ cat /dev/canalguard-test/stats
+canalguardd up 20 s, deadline 10000 us
+decisions 165, deadline misses 0
+latency p50 153 us, p99 585 us, max 605 us, mean 172 us
+packets valid 165, stale 0, rejected 0, replies 165, send errors 0
+node 9: KUNING (threshold), online, 47.2 cm, rising 4.0 cm/min, MERAH in ~4.3 min, seq 165, node mode GATEWAY
+$ cat /dev/canalguard-test/stats
+canalguardd up 22 s, deadline 10000 us
+decisions 185, deadline misses 0
+latency p50 152 us, p99 585 us, max 605 us, mean 172 us
+packets valid 185, stale 0, rejected 0, replies 185, send errors 0
+node 9: KUNING (threshold), online, 43.2 cm, rising 4.0 cm/min, MERAH in ~3.3 min, seq 185, node mode GATEWAY
+$ cat /dev/canalguard-test/stats
+canalguardd up 24 s, deadline 10000 us
+decisions 206, deadline misses 0
+latency p50 153 us, p99 414 us, max 605 us, mean 173 us
+packets valid 206, stale 0, rejected 0, replies 206, send errors 0
+node 9: KUNING (threshold), online, 39.0 cm, rising 4.0 cm/min, MERAH in ~2.3 min, seq 206, node mode GATEWAY
+$ cat /dev/canalguard-test/stats
+canalguardd up 26 s, deadline 10000 us
+decisions 227, deadline misses 0
+latency p50 156 us, p99 414 us, max 605 us, mean 175 us
+packets valid 227, stale 0, rejected 0, replies 227, send errors 0
+node 9: KUNING (threshold), online, 34.8 cm, rising 4.0 cm/min, MERAH in ~1.2 min, seq 227, node mode GATEWAY
+$ cat /dev/canalguard-test/stats
+canalguardd up 28 s, deadline 10000 us
+decisions 248, deadline misses 0
+latency p50 158 us, p99 480 us, max 605 us, mean 176 us
+packets valid 248, stale 0, rejected 0, replies 248, send errors 0
+node 9: KUNING (threshold), online, 30.6 cm, rising 4.0 cm/min, MERAH in ~0.1 min, seq 248, node mode GATEWAY
+Simulator exit 0
+PASS flood-slow node 9: sent 276 (corrupted 0), replies 276, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 want 0,1,2 | first warning at 69.6 cm (predictive) | rtt avg 411 max 12765 us | decision max 545 us
+node 9: HIJAU -> KUNING at 69.6 cm (predictive), rising 4.0 cm/min, MERAH in ~9.9 min, decided and sent in 185 us
+  node 9: KUNING (predictive), online, last 67.8 cm, seq 62, rising 4.0 cm/min, MERAH in ~9.5 min
+  node 9: KUNING (threshold), online, last 48.0 cm, seq 161, rising 4.0 cm/min, MERAH in ~4.5 min
+node 9: KUNING -> MERAH at 30.0 cm (threshold), rising 4.0 cm/min, MERAH in ~0.0 min, decided and sent in 131 us
+  node 9: MERAH (threshold), online, last 28.0 cm, seq 261, rising 4.0 cm/min, MERAH in ~0.0 min
+CG_PROOF_DEMO_DONE
+BEGIN e2e
+PASS simulator rejects the physical port
+PASS steady     node 11: sent 50 (corrupted 0), replies 50, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0 want 0 | rtt avg 331 max 798 us | decision max 232 us
+PASS flood      node 12: sent 120 (corrupted 0), replies 120, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 want 0,1,2 | first warning at 49.7 cm (threshold) | rtt avg 343 max 1272 us | decision max 1113 us
+PASS recede     node 13: sent 120 (corrupted 0), replies 120, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 2,1,0 want 2,1,0 | first warning at 20.0 cm (threshold) | rtt avg 338 max 1369 us | decision max 304 us
+PASS noisy      node 14: sent 200 (corrupted 0), replies 200, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1 want 0,1 | first warning at 49.6 cm (threshold) | rtt avg 353 max 1790 us | decision max 350 us
+PASS flood      node 15: sent 120 (corrupted 14), replies 106, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 want 0,1,2 | first warning at 49.7 cm (threshold) | rtt avg 318 max 911 us | decision max 301 us
+PASS dropout    node 16: sent 40 (corrupted 0), replies 40, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 1 want 1 | first warning at 45.0 cm (threshold) | rtt avg 304 max 694 us | decision max 206 us
+PASS dropout    node 17: sent 40 (corrupted 0), replies 40, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 1 want 1 | first warning at 45.0 cm (threshold) | rtt avg 332 max 869 us | decision max 338 us
+PASS flood-slow node 18: sent 276 (corrupted 0), replies 276, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 want 0,1,2 | first warning at 69.6 cm (predictive) | rtt avg 350 max 1165 us | decision max 293 us
+PASS offline   node 17: node 17: OFFLINE after 10.2 s without telemetry (level KUNING kept)
+node 17: OFFLINE after 10.2 s without telemetry (level KUNING kept)
+PASS online    node 17: node 17: back ONLINE after 11.1 s of silence
+PASS early     node 18: node 18: HIJAU -> KUNING at 69.6 cm (predictive), rising 4.0 cm/min, MERAH in ~9.9 min, decided and sent in 249 us
+--- gateway log (tail) ---
+node 18: KUNING -> MERAH at 30.0 cm (threshold), rising 4.0 cm/min, MERAH in ~0.0 min, decided and sent in 171 us
+final: 952 decisions | latency p50 153 us, p99 355 us, p99.9 1156 us, max 1156 us, mean 172 us | misses 0 (deadline 10000 us)
+  packets: 952 valid, 0 stale, 14 rejected (size 0, magic 0, version 2, crc 12, range 0) | replies 952, send errors 0 | ring overflow 0, pulse errors 0, dropped log lines 0
+  arrival times from io-sock: 952 of 952 packets; longest socket-buffer wait 1096 us
+  cg-alert effective priority while handling packets: 50
+  node 11: HIJAU (threshold), OFFLINE, last 79.9 cm, seq 50
+  node 12: MERAH (threshold), OFFLINE, last 20.0 cm, seq 120
+  node 13: HIJAU (threshold), OFFLINE, last 80.0 cm, seq 120
+  node 14: KUNING (threshold), OFFLINE, last 51.8 cm, seq 200, trend -2.9 cm/min
+  node 15: MERAH (threshold), OFFLINE, last 20.0 cm, seq 120
+  node 16: KUNING (threshold), OFFLINE, last 45.0 cm, seq 40
+  node 17: KUNING (threshold), OFFLINE, last 45.0 cm, seq 40
+  node 18: MERAH (threshold), online, last 25.0 cm, seq 276, rising 4.0 cm/min, MERAH in ~0.0 min
+canalguardd: stopped by signal 15
+E2E: ALL PASSED
+RESULT e2e 0
+BEGIN rt_check
+--- canalguardd threads (pidin) ---
+  905242   1 ./canalguardd                 10r SIGWAITINFO
+  905242   2 ./canalguardd                 50f RECEIVE        1
+  905242   3 ./canalguardd                 40f REPLY          188432
+  905242   4 ./canalguardd                 10r NANOSLEEP
+  905242   5 ./canalguardd                 10r RECEIVE        2
+PASS flood      node 11: sent 1200 (corrupted 0), replies 1200, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 want 0,1,2 | first warning at 64.6 cm (predictive) | rtt avg 346 max 1718 us | decision max 1438 us
+--- gateway log ---
+canalguardd: CanalGuard gateway on UDP port 5105, decision deadline 10000 us
+  threads: cg-alert SCHED_FIFO 50 (tid 2), cg-rx SCHED_FIFO 40 (tid 3), cg-report priority 10 (tid 4)
+  alert channel: private, fixed priority; link check every 500 ms by timer pulse
+  shared state: mutex with priority inheritance; memory locked: yes
+  ClockCycles: 2113818556 per second; 100 ms sleep measured 100.76 ms (clock_gettime), 100.73 ms (ClockCycles)
+  latency measured from: io-sock packet arrival (SO_TIMESTAMP, SO_TS_MONOTONIC)
+  /dev/canalguard-test: status (JSON, devctl), stats, ctl - served by the cg-resmgr thread
+node 11: first packet, from 127.0.0.1:14732
+last 10 s: 182 decisions | latency p50 153 us, p99 421 us, p99.9 775 us, max 775 us, mean 178 us | misses 0 (deadline 10000 us)
+  packets: 182 valid, 0 stale, 0 rejected (size 0, magic 0, version 0, crc 0, range 0) | replies 182, send errors 0 | ring overflow 0, pulse errors 0, dropped log lines 0
+  arrival times from io-sock: 182 of 182 packets; longest socket-buffer wait 581 us
+  cg-alert effective priority while handling packets: 50
+  node 11: HIJAU (threshold), online, last 70.9 cm, seq 182
+node 11: HIJAU -> KUNING at 64.6 cm (predictive), rising 60.1 cm/min, MERAH in ~0.6 min, decided and sent in 185 us
+last 10 s: 199 decisions | latency p50 161 us, p99 357 us, p99.9 416 us, max 416 us, mean 177 us | misses 0 (deadline 10000 us)
+  packets: 381 valid, 0 stale, 0 rejected (size 0, magic 0, version 0, crc 0, range 0) | replies 381, send errors 0 | ring overflow 0, pulse errors 0, dropped log lines 0
+  arrival times from io-sock: 381 of 381 packets; longest socket-buffer wait 581 us
+  cg-alert effective priority while handling packets: 50
+  node 11: KUNING (predictive), online, last 61.0 cm, seq 381, rising 60.1 cm/min, MERAH in ~0.5 min
+last 10 s: 204 decisions | latency p50 160 us, p99 332 us, p99.9 499 us, max 499 us, mean 175 us | misses 0 (deadline 10000 us)
+  packets: 585 valid, 0 stale, 0 rejected (size 0, magic 0, version 0, crc 0, range 0) | replies 585, send errors 0 | ring overflow 0, pulse errors 0, dropped log lines 0
+  arrival times from io-sock: 585 of 585 packets; longest socket-buffer wait 581 us
+  cg-alert effective priority while handling packets: 50
+  node 11: KUNING (predictive), online, last 50.8 cm, seq 585, rising 60.0 cm/min, MERAH in ~0.3 min
+last 10 s: 199 decisions | latency p50 144 us, p99 432 us, p99.9 597 us, max 597 us, mean 166 us | misses 0 (deadline 10000 us)
+  packets: 784 valid, 0 stale, 0 rejected (size 0, magic 0, version 0, crc 0, range 0) | replies 784, send errors 0 | ring overflow 0, pulse errors 0, dropped log lines 0
+  arrival times from io-sock: 784 of 784 packets; longest socket-buffer wait 581 us
+  cg-alert effective priority while handling packets: 50
+  node 11: KUNING (threshold), online, last 40.8 cm, seq 784, rising 60.1 cm/min, MERAH in ~0.2 min
+last 10 s: 201 decisions | latency p50 148 us, p99 408 us, p99.9 490 us, max 490 us, mean 170 us | misses 0 (deadline 10000 us)
+  packets: 985 valid, 0 stale, 0 rejected (size 0, magic 0, version 0, crc 0, range 0) | replies 985, send errors 0 | ring overflow 0, pulse errors 0, dropped log lines 0
+  arrival times from io-sock: 985 of 985 packets; longest socket-buffer wait 581 us
+  cg-alert effective priority while handling packets: 50
+  node 11: KUNING (threshold), online, last 30.8 cm, seq 985, rising 60.1 cm/min, MERAH in ~0.0 min
+node 11: KUNING -> MERAH at 30.0 cm (threshold), rising 60.1 cm/min, MERAH in ~0.0 min, decided and sent in 175 us
+last 10 s: 197 decisions | latency p50 149 us, p99 546 us, p99.9 1466 us, max 1466 us, mean 175 us | misses 0 (deadline 10000 us)
+  packets: 1182 valid, 0 stale, 0 rejected (size 0, magic 0, version 0, crc 0, range 0) | replies 1182, send errors 0 | ring overflow 0, pulse errors 0, dropped log lines 0
+  arrival times from io-sock: 1182 of 1182 packets; longest socket-buffer wait 1423 us
+  cg-alert effective priority while handling packets: 50
+  node 11: MERAH (threshold), online, last 20.9 cm, seq 1182, rising 60.1 cm/min, MERAH in ~0.0 min
+final: 1200 decisions | latency p50 153 us, p99 401 us, p99.9 775 us, max 1466 us, mean 173 us | misses 0 (deadline 10000 us)
+  packets: 1200 valid, 0 stale, 0 rejected (size 0, magic 0, version 0, crc 0, range 0) | replies 1200, send errors 0 | ring overflow 0, pulse errors 0, dropped log lines 0
+  arrival times from io-sock: 1200 of 1200 packets; longest socket-buffer wait 1423 us
+  cg-alert effective priority while handling packets: 50
+  node 11: MERAH (threshold), online, last 20.0 cm, seq 1200, rising 60.1 cm/min, MERAH in ~0.0 min
+canalguardd: stopped by signal 15
+PASS alert thread runs SCHED_FIFO at priority 50
+PASS rx thread runs SCHED_FIFO at priority 40
+PASS simulated node: 1200 packets at 20 Hz, every reply valid, levels 0,1,2
+PASS 1200 decisions, 0 deadline misses
+PASS alert thread kept priority 50 while handling pulses from the priority-40 rx thread
+RT CHECK: ALL PASSED
+RESULT rt_check 0
+BEGIN resmgr_check
+--- ls -l /dev/canalguard-test ---
+total 0
+--w-------  1 root root 0 2026-12-14 06:17 ctl
+-r--r--r--  1 root root 0 2026-12-14 06:17 stats
+-r--r--r--  1 root root 0 2026-12-14 06:17 status
+PASS cat /dev/canalguard-test/status
+--- /dev/canalguard-test/status ---
+{
+  "gateway": "canalguardd", "status_version": 1, "uptime_s": 3, "deadline_us": 10000,
+  "decisions": 100, "deadline_misses": 0,
+  "latency_us": {"p50": 141, "p99": 279, "max": 500, "mean": 158},
+  "packets": {"valid": 100, "stale": 0, "rejected": 0, "replies": 100, "send_errors": 0},
+  "nodes": [
+    {"id": 31, "online": true, "age_ms": 12, "level": "MERAH", "level_num": 2, "source": "threshold", "distance_cm": 20.0, "rise_cm_min": 0.0, "eta_merah_s": null,
+     "temp_c": 28.0, "hum_pct": 80.0, "wind_ms": 0.0, "light_lux": 0.0, "rain_mm": 0.00, "battery_v": 12.40, "sensor_flags": 31, "node_level": "MERAH", "node_mode": "GATEWAY", "last_rtt_ms": null, "seq": 100}
+  ]
+}
+PASS status shows node 31 at MERAH
+--- /dev/canalguard-test/stats ---
+canalguardd up 3 s, deadline 10000 us
+decisions 100, deadline misses 0
+latency p50 141 us, p99 279 us, max 500 us, mean 158 us
+packets valid 100, stale 0, rejected 0, replies 100, send errors 0
+node 31: MERAH (threshold), online, 20.0 cm, seq 100, node mode GATEWAY
+PASS stats counts 100 decisions
+PASS write reset to ctl
+PASS stats shows 0 decisions after reset
+PASS ctl rejects unknown commands
+PASS status can't be written
+PASS flood      node 32: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 want 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 321 max 30119 us | decision max 238 us
+final: 600 decisions | latency p50 132 us, p99 238 us, p99.9 338 us, max 338 us, mean 138 us | misses 0 (deadline 10000 us)
+PASS 600 replies within 40 ms while two readers read the status file 10029 times
+PASS 0 deadline misses with the readers running
+RESMGR CHECK: ALL PASSED
+RESULT resmgr_check 0
+BEGIN cloud_check
+PASS default uploader read a snapshot
+PASS default uploader skips simulated node 41 when node 1 is missing
+PASS flood      node 41: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 want 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 345 max 1067 us | decision max 602 us
+final: 600 decisions | latency p50 152 us, p99 401 us, p99.9 628 us, max 628 us, mean 172 us | misses 0 (deadline 10000 us)
+--- cg-cloud log (excerpt) ---
+      1 cg-cloud: pid 83460123, every 1 s from /dev/canalguard-test/status (dry run); SIGUSR1 toggles a 10 s simulated stall
+      1 cg-cloud: dry run, would PUT weather_station (distance 80.0 cm, HIJAU)
+      1 cg-cloud: dry run, would PUT weather_station (distance 78.0 cm, HIJAU)
+      1 cg-cloud: dry run, would PUT weather_station (distance 76.1 cm, HIJAU)
+      1 cg-cloud: dry run, would PUT weather_station (distance 74.0 cm, HIJAU)
+      1 cg-cloud: dry run, would PUT weather_station (distance 72.0 cm, HIJAU)
+      1 cg-cloud: simulated network stall, 10 s
+      1 cg-cloud: dry run, would PUT weather_station (distance 49.9 cm, KUNING)
+      1 cg-cloud: simulated network stall, 10 s
+      1 cg-cloud: dry run, would PUT weather_station (distance 45.9 cm, KUNING)
+      1 cg-cloud: pid 83505179, every 1 s from /dev/canalguard-test/status (dry run); SIGUSR1 toggles a 10 s simulated stall
+      1 cg-cloud: dry run, would PUT weather_station (distance 37.9 cm, KUNING)
+PASS 600 replies within 40 ms while cg-cloud was stalled, killed and restarted
+PASS 0 deadline misses
+PASS cg-cloud did stall
+PASS cg-cloud was restarted after being killed
+PASS cg-cloud read node 41 through devctl
+PASS cloud payload preserves simulator sensor flags
+CLOUD CHECK: ALL PASSED
+RESULT cloud_check 0
+# Separate recorder extension test omitted.
+BEGIN stress
+== baseline: real-time priorities, no load ==
+PASS flood      node 21: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 468 max 2812 us | decision max 516 us
+  arrival times from io-sock: 186 of 186 packets; longest socket-buffer wait 360 us
+  arrival times from io-sock: 385 of 385 packets; longest socket-buffer wait 504 us
+  arrival times from io-sock: 584 of 584 packets; longest socket-buffer wait 504 us
+final: 600 decisions | latency p50 184 us, p99 384 us, p99.9 552 us, max 552 us, mean 196 us | misses 0 (deadline 10000 us)
+  arrival times from io-sock: 600 of 600 packets; longest socket-buffer wait 504 us
+== CPU load: real-time priorities ==
+cg-hog: 2 busy threads at SCHED_FIFO 15 for 31 s (io-sock at 21)
+cg-hog: stopped after 31 s
+PASS flood      node 22: sent 600 (corrupted 0), replies 600, timeouts 0, bad 0, wrong-ack 0, answered-corrupt 0 | levels 0,1,2 | first warning at 49.9 cm (threshold) | rtt avg 313 max 1210 us | decision max 411 us
+  arrival times from io-sock: 600 of 600 packets; longest socket-buffer wait 392 us
+  arrival times from io-sock: 600 of 600 packets; longest socket-buffer wait 392 us
+final: 600 decisions | latency p50 169 us, p99 364 us, p99.9 850 us, max 850 us, mean 183 us | misses 0 (deadline 10000 us)
+  arrival times from io-sock: 600 of 600 packets; longest socket-buffer wait 392 us
+== CPU load: real-time priorities OFF (canalguardd -N) ==
+cg-hog: 2 busy threads at SCHED_FIFO 15 for 31 s (io-sock at 21)
+cg-hog: stopped after 31 s
+FAIL flood      node 23: sent 600 (corrupted 0), replies 0, timeouts 600, bad 0, wrong-ack 0, answered-corrupt 0 | levels - | rtt avg 0 max 0 us | decision max 0 us
+  arrival times from io-sock: 0 of 0 packets; longest socket-buffer wait 0 us
+final: 2 decisions | latency p50 30008021 us, p99 30008021 us, p99.9 30008021 us, max 30008021 us, mean 29982877 us | misses 2 (deadline 10000 us)
+  arrival times from io-sock: 2 of 2 packets; longest socket-buffer wait 30007802 us
+== summary ==
+PASS baseline: 600 of 600 replies within 40 ms, 0 deadline misses
+PASS CPU load, real-time priorities: 600 of 600 replies within 40 ms, 0 deadline misses
+PASS CPU load, priorities OFF: the gateway stalled as expected (600 of 600 replies late or missing, 2 deadline misses)
+STRESS: ALL PASSED
+RESULT stress 0
+CG_PROOF_DONE
