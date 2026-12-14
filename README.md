@@ -4,13 +4,15 @@
 
 An ESP32 measures the distance to a canal's surface every three seconds. A QNX gateway can request an early yellow warning while the local threshold is still green. A second ESP32 drives a mechanical three-color display. The physical node keeps its own thresholds as a floor. Cloud uploads run separately from the QNX decision.
 
-[Explore the experiment offline](viewer/index.html) · [Reproduce it on QNX](docs/TUTORIAL.md) · [Inspect the raw logs](docs/results/) · [Architecture](docs/ARCHITECTURE.md)
+[Follow physical packet 25 on ESP32 and QNX](docs/packets.html#packet-25) · [Explore the experiment offline](viewer/index.html) · [Reproduce it on QNX](docs/TUTORIAL.md) · [Inspect the raw logs](docs/results/) · [Architecture](docs/ARCHITECTURE.md)
 
-Download **viewer/index.html** using GitHub's Download raw file button and open it locally. No account, device, network connection or libraries are needed for playback. The viewer is a record of experiments, not a live weather service. Regenerate it with `python viewer/build.py` or verify with `python viewer/build.py --check`.
+Download **docs/packets.html** for the physical bench logs or **viewer/index.html** using GitHub's Download raw file button and open it locally. No account, device, network connection or libraries are needed for playback. The viewer is a record of experiments, not a live weather service. Regenerate it with `python viewer/build.py` or verify with `python viewer/build.py --check`.
 
 [![Two scheduling modes compared over five QNX trials](docs/experiment.png)](viewer/index.html)
 
 ## The experiment
+
+**Real ESP32, December 14.** [Follow a 19-second link outage, local upload and recovery](docs/PHYSICAL.md) in paired USB and QNX logs. A second run recorded 32 replies to 32 readings and successful QNX cloud writes.
 
 On December 10, 2026, we ran both virtual CPUs under a controlled FIFO 15 load. A QNX simulator sent 600 packets per trial at 20 Hz. We repeated the comparison five times.
 
@@ -103,12 +105,14 @@ Copy-Item gateway\cloud.conf.example gateway\cloud.conf  # configure locally bef
 
 The boot snippet starts the gateway after deployment. Production telemetry uses node 1, UDP 5005 and `/dev/canalguard`. The uploader reads node 1 and ignores other sources by default. `sensor_flags` in the status and cloud payload indicates fresh sensors using [the protocol bitmask](proto/canalguard_proto.h). A missing flag field in older recordings means health is unknown.
 
-Sensor firmware requires PlatformIO. Copy `firmware/sensor_node/include/secrets.h.example` to `secrets.h`, fill in private settings and use `firmware/sensor_node/flash.ps1 -Port COM7` only when ready to replace the device firmware. See [network notes](docs/ARCHITECTURE.md). After ten seconds without gateway replies, the node switches to local operation on a subsequent cycle. Its fallback uploader can still delay the next sample.
+Sensor firmware requires PlatformIO. Copy `firmware/sensor_node/include/secrets.h.example` to `secrets.h`, fill in private settings and use `firmware/sensor_node/flash.ps1 -Port COM7` only when ready to replace the device firmware. After ten seconds without gateway replies, the node switches to local operation on a subsequent cycle. The normal build hands fallback HTTPS requests to a separate FreeRTOS task. Each new snapshot replaces any waiting snapshot. Sensor reads and gateway timeouts still contribute to cycle time. See [firmware behavior and diagnostic logs](docs/ARCHITECTURE.md#reading-the-usb-diagnostics).
 
-In the revised firmware, a direct fallback upload includes top-level `sensor_flags`, `node_id`, `node_mode` and `node_level`. Firmware with no validity flags can repeat an earlier distance or substitute default weather data. Treat those measurements as unverified. The Dec 14 bench capture used the earlier firmware.
+In the revised firmware, a direct fallback upload includes top-level `sensor_flags`, `node_id`, `node_mode` and `node_level`. A held distance or a default value may still appear when an echo is missing. Check the ultrasonic validity bit before using that reading. Earlier captures without validity flags cannot establish freshness from the number alone.
 
 ## Known limitations
 
+- **ESP32 fallback HTTPS.** The prototype's direct uploader uses `setInsecure()`, which skips
+  server certificate verification. The QNX uploader verifies the certificate.
 - **Open database rules.** The legacy app’s checked-in database rules allow public reads
   and writes on `weather_station` and `weather_history` (unchanged from the original app), so
   anyone with the URL can write readings.

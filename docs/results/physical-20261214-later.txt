@@ -1,0 +1,37 @@
+# ESP32 USB gateway outcomes, 2026-12-14 10:58:13 WIB, separate session. RSSI omitted.
+   0.163  [GATEWAY]    #58 -> KUNING (predictive) | rising 22.2 cm/min, MERAH in ~1.5 min | decided in 158 us | round trip 14 ms
+   3.129  [GATEWAY]    #59 -> KUNING (predictive) | rising 22.3 cm/min, MERAH in ~2.0 min | decided in 192 us | round trip 19 ms
+   6.127  [GATEWAY]    #60 -> KUNING (predictive) | rising 21.1 cm/min, MERAH in ~2.4 min | decided in 251 us | round trip 8 ms
+   9.131  [GATEWAY]    #61 -> KUNING (predictive) | rising 19.0 cm/min, MERAH in ~2.9 min | decided in 172 us | round trip 8 ms
+  12.425  [GATEWAY]    #62 no reply within 300 ms, sent twice (replies 60, timeouts 2, bad 0)
+  15.150  [GATEWAY]    #63 -> KUNING (predictive) | decided in 169 us | round trip 22 ms
+  18.138  [GATEWAY]    #64 -> KUNING (predictive) | decided in 185 us | round trip 10 ms
+  21.143  [GATEWAY]    #65 -> HIJAU (threshold) | decided in 258 us | round trip 9 ms
+  24.146  [GATEWAY]    #66 -> HIJAU (threshold) | decided in 165 us | round trip 10 ms
+  27.158  [GATEWAY]    #67 -> HIJAU (threshold) | decided in 231 us | round trip 17 ms
+  30.152  [GATEWAY]    #68 -> HIJAU (threshold) | decided in 276 us | round trip 9 ms
+  33.235  [GATEWAY]    #69 -> HIJAU (threshold) | decided in 156 us | round trip 86 ms
+  36.183  [GATEWAY]    #70 -> HIJAU (threshold) | decided in 218 us | round trip 32 ms
+  39.177  [GATEWAY]    #71 -> HIJAU (threshold) | decided in 249 us | round trip 20 ms
+  42.174  [GATEWAY]    #72 -> HIJAU (threshold) | decided in 556 us | round trip 11 ms
+  45.194  [GATEWAY]    #73 -> HIJAU (threshold) | decided in 160 us | round trip 22 ms
+  48.194  [GATEWAY]    #74 -> HIJAU (threshold) | decided in 191 us | round trip 14 ms
+  51.403  [GATEWAY]    #75 -> HIJAU (threshold) | decided in 160 us | round trip 220 ms (sent twice)
+  54.194  [GATEWAY]    #76 -> HIJAU (threshold) | decided in 529 us | round trip 10 ms
+  57.204  [GATEWAY]    #77 -> HIJAU (threshold) | decided in 176 us | round trip 8 ms
+  60.211  [GATEWAY]    #78 -> HIJAU (threshold) | decided in 171 us | round trip 9 ms
+  63.213  [GATEWAY]    #79 -> HIJAU (threshold) | decided in 164 us | round trip 8 ms
+  66.227  [GATEWAY]    #80 -> HIJAU (threshold) | decided in 679 us | round trip 17 ms
+  69.231  [GATEWAY]    #81 -> HIJAU (threshold) | decided in 195 us | round trip 20 ms
+  72.230  [GATEWAY]    #82 -> HIJAU (threshold) | decided in 208 us | round trip 10 ms
+  75.263  [GATEWAY]    #83 -> HIJAU (threshold) | decided in 162 us | round trip 33 ms
+  78.248  [GATEWAY]    #84 -> HIJAU (threshold) | decided in 393 us | round trip 8 ms
+  81.255  [GATEWAY]    #85 -> HIJAU (threshold) | decided in 173 us | round trip 9 ms
+  84.262  [GATEWAY]    #86 -> HIJAU (threshold) | decided in 204 us | round trip 12 ms
+  87.260  [GATEWAY]    #87 -> HIJAU (threshold) | decided in 214 us | round trip 9 ms
+  90.268  [GATEWAY]    #88 -> HIJAU (threshold) | decided in 192 us | round trip 12 ms
+  93.288  [GATEWAY]    #89 -> HIJAU (threshold) | decided in 144 us | round trip 24 ms
+  96.282  [GATEWAY]    #90 -> HIJAU (threshold) | decided in 316 us | round trip 16 ms
+  99.282  [GATEWAY]    #91 -> HIJAU (threshold) | decided in 233 us | round trip 9 ms
+ 102.295  [GATEWAY]    #92 -> HIJAU (threshold) | decided in 729 us | round trip 14 ms
+ 105.296  [GATEWAY]    #93 -> HIJAU (threshold) | decided in 365 us | round trip 18 ms

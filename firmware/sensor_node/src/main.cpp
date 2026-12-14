@@ -28,8 +28,8 @@
     and uses only its own level, exactly like v1.
 
   Firebase: while the gateway answers, its cg-cloud process uploads the
-  readings, so this loop never waits on HTTPS. In FALLBACK the node uploads
-  by itself, like v1.
+  readings. In FALLBACK a dedicated worker uploads the newest snapshot.
+  Neither path waits on HTTPS in the normal sensor loop.
 
   WiFi reconnects in the background; the node keeps measuring and alerting
   on its own thresholds meanwhile.
@@ -51,6 +51,12 @@
 #include <Adafruit_ADS1X15.h>
 #include <esp_now.h>
 #include <esp_wifi.h>
+#ifndef CG_DEMO_V1_SLOW_CLOUD_MS
+#include <freertos/FreeRTOS.h>
+#include <freertos/queue.h>
+#include <freertos/task.h>
+#include "fallback_policy.h"
+#endif
 
 #include "canalguard_proto.h"
 #include "secrets.h"
@@ -79,10 +85,13 @@
 //  TIMING
 // ═══════════════════════════════════════════════════════════════════
 const unsigned long SENSOR_READ_INTERVAL    = 3000;
+#ifdef CG_DEMO_V1_SLOW_CLOUD_MS
 const unsigned long LIVE_UPLOAD_INTERVAL    = 3000;
+#endif
 const unsigned long HISTORY_UPLOAD_INTERVAL = 60000;
 const unsigned long WIFI_RETRY_INTERVAL     = 30000;
 const unsigned long ULTRASONIC_TIMEOUT_US   = 35000;
+const unsigned long PING_INTERVAL_US        = 60000;
 const unsigned long GATEWAY_REPLY_TIMEOUT   = 300;    // ms to wait for the command, in total
 const unsigned long GATEWAY_RESEND_MS       = 150;    // no reply by then: send the packet once more
 const unsigned long GATEWAY_SILENCE_MS      = 10000;  // no reply this long → FALLBACK
@@ -98,7 +107,11 @@ static const bool DEMO_V1 = false;
 // ═══════════════════════════════════════════════════════════════════
 ModbusMaster     node;
 DHT              dht(DHTPIN, DHTTYPE);
+#ifdef CG_DEMO_V1_SLOW_CLOUD_MS
 WiFiClientSecure wifiClient;
+#else
+static FallbackPolicy uploadPolicy;
+#endif
 Adafruit_ADS1115 ads;
 WiFiUDP          udp;
 IPAddress        gatewayIP;
@@ -117,10 +130,12 @@ static const unsigned long TIP_DEBOUNCE_MS = 200;
 //  STATE
 // ═══════════════════════════════════════════════════════════════════
 static unsigned long lastSensorReadMs    = 0;
+#ifdef CG_DEMO_V1_SLOW_CLOUD_MS
 static unsigned long lastLiveUploadMs    = 0;
 static unsigned long lastHistoryUploadMs = 0;
-static unsigned long lastWiFiRetryMs     = 0;
 static bool          firstHistoryDone    = false;
+#endif
+static unsigned long lastWiFiRetryMs     = 0;
 
 static float lastGoodTemp = 27.0f, lastGoodHum = 70.0f, lastGoodLux = 0.0f;
 static float lastGoodWind = 0.0f, lastGoodDistance = 120.0f, lastGoodBattery = 12.6f;
@@ -376,6 +391,10 @@ bool exchangeWithGateway() {
     }
     if (c.ack_seq != t.seq || c.node_id != NODE_ID) continue;   // late reply to an older packet
 
+#ifndef CG_DEMO_V1_SLOW_CLOUD_MS
+    uploadPolicy.invalidate();  // cg-cloud owns uploads again
+#endif
+
     unsigned long rtt = millis() - t0;
     lastRttMs       = rtt > 0xFFFE ? 0xFFFE : (uint16_t)rtt;
     gatewayLevel    = c.level;
@@ -436,7 +455,7 @@ void alertCycle() {
 }
 
 // ═══════════════════════════════════════════════════════════════════
-//  SENSOR READING (unchanged from v1)
+//  SENSOR READING
 // ═══════════════════════════════════════════════════════════════════
 void readDHT() {
   float t = dht.readTemperature();
@@ -457,7 +476,7 @@ void readDHT() {
 void readUltrasonic() {
   const int NUM_SAMPLES = 5;
   float samples[NUM_SAMPLES];
-  int validCount = 0;
+  int validCount = 0, timeouts = 0, tooNear = 0, tooFar = 0;
   float ambientTemp = (dhtOK && curTemp > -10.0f && curTemp < 60.0f) ? curTemp : 25.0f;
   float speedOfSound = (331.3f + 0.606f * ambientTemp) / 10000.0f;
 
@@ -467,13 +486,21 @@ void readUltrasonic() {
     digitalWrite(TRIG_PIN, HIGH);
     delayMicroseconds(10);
     digitalWrite(TRIG_PIN, LOW);
+    const uint32_t started = micros();
     long duration = pulseIn(ECHO_PIN, HIGH, ULTRASONIC_TIMEOUT_US);
     if (duration > 0) {
       float dist = (duration * speedOfSound) / 2.0f;
-      if (dist >= 20.0f && dist <= 500.0f) samples[validCount++] = dist;
+      if (dist < 20.0f) ++tooNear;
+      else if (dist > 500.0f) ++tooFar;
+      else samples[validCount++] = dist;
+    } else ++timeouts;
+    // Space the JSN-SR04T triggers, including short, successful echoes.
+    if (i < NUM_SAMPLES - 1) {
+      while (uint32_t(micros() - started) < PING_INTERVAL_US) delay(1);
     }
-    if (i < NUM_SAMPLES - 1) delay(35);
   }
+  Serial.printf("[PING]       valid=%d timeout=%d below20cm=%d above500cm=%d\n",
+                validCount, timeouts, tooNear, tooFar);
 
   if (validCount > 0) {
     for (int i = 0; i < validCount - 1; i++)
@@ -577,29 +604,27 @@ void readAllSensors() {
 // ═══════════════════════════════════════════════════════════════════
 //  FIREBASE (legacy readings plus validity and explicit node mode in FALLBACK)
 // ═══════════════════════════════════════════════════════════════════
-String buildJsonPayload() {
-  String json = "{";
-  json += "\"temp\":"     + String(curTemp, 1)     + ",";
-  json += "\"hum\":"      + String(curHum, 1)      + ",";
-  json += "\"pres\":1013.25,";
-  json += "\"wind\":"     + String(curWind, 1)     + ",";
-  json += "\"light\":"    + String(curLux, 1)      + ",";
-  json += "\"rain\":"     + String(curRainMM, 2)   + ",";
-  json += "\"distance\":" + String(curDistance, 1) + ",";
-  json += "\"battery\":"  + String(curBattery, 2)  + ",";
-  json += "\"isOnline\":true,";
-  json += "\"sensor_flags\":" + String(sensorFlags()) + ",";
+// Build the payload in the sensor task. The queue owns a fixed-size copy, so
+// the worker never reads changing sensor globals or a shared String.
+using CloudBody = char[384];
+bool buildJsonPayload(CloudBody& json) {
+  char mode[96] = {};
   if (!DEMO_V1) {
-    json += "\"node_mode\":\"FALLBACK\",";
-    json += "\"node_id\":" + String(NODE_ID) + ",";
-    json += "\"node_level\":\"" + String(LEVEL_NAMES[ownLevel]) + "\",";
+    int n = snprintf(mode, sizeof mode,
+                     "\"node_mode\":\"FALLBACK\",\"node_id\":%u,\"node_level\":\"%s\",",
+                     unsigned(NODE_ID), LEVEL_NAMES[ownLevel]);
+    if (n < 0 || size_t(n) >= sizeof mode) return false;
   }
-  json += "\"timestamp\":{\".sv\":\"timestamp\"}";
-  json += "}";
-  return json;
+  int n = snprintf(json, sizeof json,
+                   "{\"temp\":%.1f,\"hum\":%.1f,\"pres\":1013.25,\"wind\":%.1f,"
+                   "\"light\":%.1f,\"rain\":%.2f,\"distance\":%.1f,\"battery\":%.2f,"
+                   "\"isOnline\":true,\"sensor_flags\":%u,%s\"timestamp\":{\".sv\":\"timestamp\"}}",
+                   curTemp, curHum, curWind, curLux, curRainMM, curDistance, curBattery,
+                   unsigned(sensorFlags()), mode);
+  return n > 0 && size_t(n) < sizeof json;
 }
 
-bool firebaseRequest(const char* method, const char* path, const String& json) {
+bool firebaseRequest(WiFiClientSecure& client, const char* method, const char* path, CloudBody& json) {
   unsigned long t0 = millis();
 #ifdef CG_DEMO_V1_SLOW_CLOUD_MS
   Serial.printf("[Firebase] SIMULATED SLOW CLOUD: %s %s blocks the loop for %d ms first\n",
@@ -608,10 +633,15 @@ bool firebaseRequest(const char* method, const char* path, const String& json) {
 #endif
   HTTPClient http;
   String url = String(FIREBASE_URL) + path;
-  http.begin(wifiClient, url);
+  if (!http.begin(client, url)) {
+    Serial.println("[Firebase] HTTP setup failed");
+    return false;
+  }
+  http.setReuse(false);
+  http.setConnectTimeout(3000);
   http.addHeader("Content-Type", "application/json");
   http.setTimeout(5000);
-  int code = (strcmp(method, "PUT") == 0) ? http.PUT(json) : http.POST(json);
+  int code = http.sendRequest(method, reinterpret_cast<uint8_t*>(json), strlen(json));
   http.end();
   bool ok = code >= 200 && code < 300;
   Serial.printf("[Firebase] %s %s %s (%d) in %lu ms\n", method, path, ok ? "OK" : "FAILED", code,
@@ -635,6 +665,76 @@ bool nodeUploads() {
   }
   return mine;
 }
+
+#ifndef CG_DEMO_V1_SLOW_CLOUD_MS
+struct CloudJob {
+  UploadTicket ticket;
+  CloudBody json;
+};
+
+static QueueHandle_t uploads = nullptr;
+
+// The worker alone owns the socket. Recheck the ticket before writing both
+// headers and body, since Wi-Fi or gateway ownership can change during TLS.
+// A request already sent to the server cannot be recalled.
+class FallbackClient final : public WiFiClientSecure {
+public:
+  UploadTicket ticket{};
+  bool current() const {
+    return uploadPolicy.current(ticket, millis(), GATEWAY_SILENCE_MS, WiFi.status() == WL_CONNECTED);
+  }
+  size_t write(uint8_t byte) override {
+    return write(&byte, 1);
+  }
+  size_t write(const uint8_t* data, size_t size) override {
+    return current() ? WiFiClientSecure::write(data, size) : 0;
+  }
+};
+
+static void uploadWorker(void*) {
+  FallbackClient client;
+  client.setInsecure();  // existing prototype TLS settings
+  client.setHandshakeTimeout(5);  // seconds, unlike HTTPClient timeouts
+  HistoryClock history{millis()};
+  CloudJob job;
+  for (;;) {
+    if (xQueueReceive(uploads, &job, portMAX_DELAY) != pdTRUE) continue;
+    client.ticket = job.ticket;
+    if (!client.current()) continue;
+    if (!firebaseRequest(client, "PUT", "/weather_station.json", job.json)) continue;
+    if (history.due(millis(), HISTORY_UPLOAD_INTERVAL) && client.current()) {
+      bool ok = firebaseRequest(client, "POST", "/weather_history.json", job.json);
+      history.complete(millis(), ok);
+    }
+  }
+}
+
+static void startUploadWorker() {
+  // ESP-IDF uses byte stack depths. Allocate exactly one worker and one
+  // replaceable snapshot. HTTPS still uses its own transient TLS buffers.
+  static StaticQueue_t queueState;
+  static uint8_t storage[sizeof(CloudJob)];
+  static StaticTask_t workerState;
+  alignas(16) static StackType_t stack[12 * 1024];
+  uploads = xQueueCreateStatic(1, sizeof(CloudJob), storage, &queueState);
+  if (!uploads || !xTaskCreateStaticPinnedToCore(uploadWorker, "cg-upload", sizeof stack,
+                                                nullptr, 1, stack, &workerState, 0)) {
+    uploads = nullptr;
+    Serial.println("[Firebase] Worker unavailable, sensor and alert loop still active");
+  }
+}
+
+static void queueFallback(UploadTicket ticket) {
+  if (!uploads || !wifiOK || !nodeUploads()) return;
+  CloudJob job{ticket, {}};
+  if (!buildJsonPayload(job.json)) {
+    Serial.println("[Firebase] Snapshot too large");
+    return;
+  }
+  if (uploadPolicy.publish(job.ticket, !gatewayAlive(), WiFi.status() == WL_CONNECTED))
+    xQueueOverwrite(uploads, &job);
+}
+#endif
 
 // ═══════════════════════════════════════════════════════════════════
 //  SETUP
@@ -669,6 +769,9 @@ void setup() {
 
   // Log why the WiFi link drops (e.g. 200 = beacon timeout, 201 = AP not found).
   WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t info) {
+#ifndef CG_DEMO_V1_SLOW_CLOUD_MS
+    uploadPolicy.invalidate();
+#endif
     Serial.printf("[WiFi] Disconnected, reason %u\n", info.wifi_sta_disconnected.reason);
   }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
 
@@ -678,7 +781,11 @@ void setup() {
   connectWiFi();
   initESPNow();
   startUdp();
+#ifdef CG_DEMO_V1_SLOW_CLOUD_MS
   wifiClient.setInsecure();
+#else
+  startUploadWorker();
+#endif
 
   delay(2000);
   Serial.println("=========== Entering Main Execution Loop ==========\n");
@@ -693,26 +800,40 @@ void loop() {
   serviceWiFi(now);
 
   if (now - lastSensorReadMs >= SENSOR_READ_INTERVAL) {
+    const unsigned long interval = lastSensorReadMs ? now - lastSensorReadMs : 0;
     lastSensorReadMs = now;
+#ifndef CG_DEMO_V1_SLOW_CLOUD_MS
+    auto ticket = uploadPolicy.begin(now);
+#endif
     readAllSensors();
+    const unsigned long acquired = millis() - now;
     alertCycle();
+    Serial.printf("[CYCLE]      interval=%lu ms acquisition=%lu ms through_alert=%lu ms\n",
+                  interval, acquired, millis() - now);
+#ifndef CG_DEMO_V1_SLOW_CLOUD_MS
+    queueFallback(ticket);
+#endif
   }
 
+#ifdef CG_DEMO_V1_SLOW_CLOUD_MS
+  // Retain the intentionally blocking v1 demonstration for comparison.
   bool upload = wifiOK && nodeUploads();
+  CloudBody json;
 
   if (upload && now - lastLiveUploadMs >= LIVE_UPLOAD_INTERVAL) {
     lastLiveUploadMs = now;
-    firebaseRequest("PUT", "/weather_station.json", buildJsonPayload());
+    if (buildJsonPayload(json)) firebaseRequest(wifiClient, "PUT", "/weather_station.json", json);
   }
 
   if (upload && firstHistoryDone && now - lastHistoryUploadMs >= HISTORY_UPLOAD_INTERVAL) {
     lastHistoryUploadMs = now;
-    firebaseRequest("POST", "/weather_history.json", buildJsonPayload());
+    if (buildJsonPayload(json)) firebaseRequest(wifiClient, "POST", "/weather_history.json", json);
   }
   if (!firstHistoryDone && lastSensorReadMs > 0) {
     firstHistoryDone = true;
     lastHistoryUploadMs = now;
   }
+#endif
 
   delay(10);
 }

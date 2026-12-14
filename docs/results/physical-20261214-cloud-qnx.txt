@@ -1,0 +1,355 @@
+Physical LAN connected. Listening for ESP32 datagrams on UDP 5005.
+$ pidin -p canalguardd
+     pid tid name                         prio STATE          Blocked
+  376856   1 ./canalguardd                 10r SIGWAITINFO
+  376856   2 ./canalguardd                 50f RECEIVE        1
+  376856   3 ./canalguardd                 40f REPLY          188432
+  376856   4 ./canalguardd                 10r NANOSLEEP
+  376856   5 ./canalguardd                 10r RECEIVE        2
+Mon Dec 14 08:31:00 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 21 s, deadline 10000 us
+decisions 2, deadline misses 0
+latency p50 253 us, p99 259 us, max 259 us, mean 256 us
+packets valid 2, stale 0, rejected 0, replies 2, send errors 0
+node 1: HIJAU (threshold), online, 93.1 cm, seq 77, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: POST weather_history 200 in 0.02 s
+Mon Dec 14 08:31:03 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 24 s, deadline 10000 us
+decisions 3, deadline misses 0
+latency p50 253 us, p99 259 us, max 259 us, mean 247 us
+packets valid 3, stale 0, rejected 0, replies 3, send errors 0
+node 1: HIJAU (threshold), online, 93.1 cm, seq 78, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: PUT weather_station 200 in 0.03 s (node 1 seq 77, 93.1 cm, HIJAU)
+Mon Dec 14 08:31:07 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 27 s, deadline 10000 us
+decisions 4, deadline misses 0
+latency p50 253 us, p99 402 us, max 402 us, mean 286 us
+packets valid 4, stale 0, rejected 0, replies 4, send errors 0
+node 1: HIJAU (threshold), online, 93.1 cm, seq 79, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: PUT weather_station 200 in 0.03 s (node 1 seq 78, 93.1 cm, HIJAU)
+$ cat /dev/canalguard/status
+{
+  "gateway": "canalguardd", "status_version": 1, "uptime_s": 27, "deadline_us": 10000,
+  "decisions": 4, "deadline_misses": 0,
+  "latency_us": {"p50": 253, "p99": 402, "max": 402, "mean": 286},
+  "packets": {"valid": 4, "stale": 0, "rejected": 0, "replies": 4, "send_errors": 0},
+  "nodes": [
+    {"id": 1, "online": true, "age_ms": 1056, "level": "HIJAU", "level_num": 0, "source": "threshold", "distance_cm": 93.1, "rise_cm_min": 0.0, "eta_merah_s": null,
+     "temp_c": 32.8, "hum_pct": 74.4, "wind_ms": 0.0, "light_lux": 5.3, "rain_mm": 0.00, "battery_v": 11.44, "sensor_flags": 31, "node_level": "HIJAU", "node_mode": "GATEWAY", "last_rtt_ms": 9, "seq": 79}
+  ]
+}
+Mon Dec 14 08:31:10 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 30 s, deadline 10000 us
+decisions 5, deadline misses 0
+latency p50 259 us, p99 586 us, max 586 us, mean 346 us
+packets valid 5, stale 0, rejected 0, replies 5, send errors 0
+node 1: HIJAU (threshold), online, 93.1 cm, seq 80, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: PUT weather_station 200 in 0.03 s (node 1 seq 79, 93.1 cm, HIJAU)
+Mon Dec 14 08:31:13 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 33 s, deadline 10000 us
+decisions 6, deadline misses 0
+latency p50 259 us, p99 586 us, max 586 us, mean 355 us
+packets valid 6, stale 0, rejected 0, replies 6, send errors 0
+node 1: HIJAU (threshold), online, 93.1 cm, seq 81, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: PUT weather_station 200 in 0.02 s (node 1 seq 80, 93.1 cm, HIJAU)
+Mon Dec 14 08:31:16 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 36 s, deadline 10000 us
+decisions 7, deadline misses 0
+latency p50 301 us, p99 586 us, max 586 us, mean 347 us
+packets valid 7, stale 0, rejected 0, replies 7, send errors 0
+node 1: HIJAU (threshold), online, 93.1 cm, seq 82, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: PUT weather_station 200 in 0.02 s (node 1 seq 81, 93.1 cm, HIJAU)
+Mon Dec 14 08:31:19 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 39 s, deadline 10000 us
+decisions 8, deadline misses 0
+latency p50 259 us, p99 586 us, max 586 us, mean 331 us
+packets valid 8, stale 0, rejected 0, replies 8, send errors 0
+node 1: HIJAU (threshold), online, 93.1 cm, seq 83, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: PUT weather_station 200 in 0.02 s (node 1 seq 82, 93.1 cm, HIJAU)
+$ cat /dev/canalguard/status
+{
+  "gateway": "canalguardd", "status_version": 1, "uptime_s": 39, "deadline_us": 10000,
+  "decisions": 8, "deadline_misses": 0,
+  "latency_us": {"p50": 259, "p99": 586, "max": 586, "mean": 331},
+  "packets": {"valid": 8, "stale": 0, "rejected": 0, "replies": 8, "send_errors": 0},
+  "nodes": [
+    {"id": 1, "online": true, "age_ms": 1441, "level": "HIJAU", "level_num": 0, "source": "threshold", "distance_cm": 93.1, "rise_cm_min": -0.0, "eta_merah_s": null,
+     "temp_c": 32.8, "hum_pct": 74.8, "wind_ms": 0.0, "light_lux": 5.3, "rain_mm": 0.00, "battery_v": 11.44, "sensor_flags": 31, "node_level": "HIJAU", "node_mode": "GATEWAY", "last_rtt_ms": 17, "seq": 83}
+  ]
+}
+Mon Dec 14 08:31:22 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 42 s, deadline 10000 us
+decisions 9, deadline misses 0
+latency p50 259 us, p99 586 us, max 586 us, mean 319 us
+packets valid 9, stale 0, rejected 0, replies 9, send errors 0
+node 1: HIJAU (threshold), online, 93.1 cm, seq 84, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: PUT weather_station 200 in 0.02 s (node 1 seq 83, 93.1 cm, HIJAU)
+Mon Dec 14 08:31:25 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 45 s, deadline 10000 us
+decisions 10, deadline misses 0
+latency p50 259 us, p99 586 us, max 586 us, mean 321 us
+packets valid 10, stale 0, rejected 0, replies 10, send errors 0
+node 1: HIJAU (threshold), online, 93.1 cm, seq 85, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: PUT weather_station 200 in 0.02 s (node 1 seq 84, 93.1 cm, HIJAU)
+Mon Dec 14 08:31:28 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 49 s, deadline 10000 us
+decisions 11, deadline misses 0
+latency p50 259 us, p99 586 us, max 586 us, mean 311 us
+packets valid 11, stale 0, rejected 0, replies 11, send errors 0
+node 1: HIJAU (threshold), online, 93.1 cm, seq 86, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: PUT weather_station 200 in 0.02 s (node 1 seq 86, 93.1 cm, HIJAU)
+Mon Dec 14 08:31:31 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 52 s, deadline 10000 us
+decisions 12, deadline misses 0
+latency p50 259 us, p99 586 us, max 586 us, mean 319 us
+packets valid 12, stale 0, rejected 0, replies 12, send errors 0
+node 1: HIJAU (threshold), online, 92.9 cm, seq 87, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: PUT weather_station 200 in 0.03 s (node 1 seq 87, 92.9 cm, HIJAU)
+$ cat /dev/canalguard/status
+{
+  "gateway": "canalguardd", "status_version": 1, "uptime_s": 52, "deadline_us": 10000,
+  "decisions": 12, "deadline_misses": 0,
+  "latency_us": {"p50": 259, "p99": 586, "max": 586, "mean": 319},
+  "packets": {"valid": 12, "stale": 0, "rejected": 0, "replies": 12, "send_errors": 0},
+  "nodes": [
+    {"id": 1, "online": true, "age_ms": 1852, "level": "HIJAU", "level_num": 0, "source": "threshold", "distance_cm": 92.9, "rise_cm_min": 0.1, "eta_merah_s": null,
+     "temp_c": 32.8, "hum_pct": 74.9, "wind_ms": 0.0, "light_lux": 5.3, "rain_mm": 0.00, "battery_v": 11.44, "sensor_flags": 31, "node_level": "HIJAU", "node_mode": "GATEWAY", "last_rtt_ms": 11, "seq": 87}
+  ]
+}
+Mon Dec 14 08:31:35 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 55 s, deadline 10000 us
+decisions 13, deadline misses 0
+latency p50 259 us, p99 586 us, max 586 us, mean 313 us
+packets valid 13, stale 0, rejected 0, replies 13, send errors 0
+node 1: HIJAU (threshold), online, 93.0 cm, seq 88, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: PUT weather_station 200 in 0.02 s (node 1 seq 88, 93.0 cm, HIJAU)
+Mon Dec 14 08:31:38 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 58 s, deadline 10000 us
+decisions 14, deadline misses 0
+latency p50 253 us, p99 586 us, max 586 us, mean 308 us
+packets valid 14, stale 0, rejected 0, replies 14, send errors 0
+node 1: HIJAU (threshold), online, 93.0 cm, seq 89, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: PUT weather_station 200 in 0.02 s (node 1 seq 89, 93.0 cm, HIJAU)
+Mon Dec 14 08:31:41 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 61 s, deadline 10000 us
+decisions 15, deadline misses 0
+latency p50 253 us, p99 586 us, max 586 us, mean 303 us
+packets valid 15, stale 0, rejected 0, replies 15, send errors 0
+node 1: HIJAU (threshold), online, 93.0 cm, seq 90, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: PUT weather_station 200 in 0.02 s (node 1 seq 90, 93.0 cm, HIJAU)
+Mon Dec 14 08:31:44 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 64 s, deadline 10000 us
+decisions 16, deadline misses 0
+latency p50 253 us, p99 586 us, max 586 us, mean 301 us
+packets valid 16, stale 0, rejected 0, replies 16, send errors 0
+node 1: HIJAU (threshold), online, 93.0 cm, seq 91, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: PUT weather_station 200 in 0.02 s (node 1 seq 91, 93.0 cm, HIJAU)
+$ cat /dev/canalguard/status
+{
+  "gateway": "canalguardd", "status_version": 1, "uptime_s": 64, "deadline_us": 10000,
+  "decisions": 16, "deadline_misses": 0,
+  "latency_us": {"p50": 253, "p99": 586, "max": 586, "mean": 301},
+  "packets": {"valid": 16, "stale": 0, "rejected": 0, "replies": 16, "send_errors": 0},
+  "nodes": [
+    {"id": 1, "online": true, "age_ms": 2225, "level": "HIJAU", "level_num": 0, "source": "threshold", "distance_cm": 93.0, "rise_cm_min": 0.1, "eta_merah_s": null,
+     "temp_c": 32.9, "hum_pct": 74.9, "wind_ms": 0.0, "light_lux": 5.3, "rain_mm": 0.00, "battery_v": 11.44, "sensor_flags": 31, "node_level": "HIJAU", "node_mode": "GATEWAY", "last_rtt_ms": 9, "seq": 91}
+  ]
+}
+Mon Dec 14 08:31:47 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 67 s, deadline 10000 us
+decisions 17, deadline misses 0
+latency p50 259 us, p99 586 us, max 586 us, mean 299 us
+packets valid 17, stale 0, rejected 0, replies 17, send errors 0
+node 1: HIJAU (threshold), online, 93.1 cm, seq 92, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: PUT weather_station 200 in 0.03 s (node 1 seq 92, 93.1 cm, HIJAU)
+Mon Dec 14 08:31:50 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 70 s, deadline 10000 us
+decisions 18, deadline misses 0
+latency p50 253 us, p99 586 us, max 586 us, mean 295 us
+packets valid 18, stale 0, rejected 0, replies 18, send errors 0
+node 1: HIJAU (threshold), online, 93.1 cm, seq 93, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: PUT weather_station 200 in 0.03 s (node 1 seq 93, 93.1 cm, HIJAU)
+Mon Dec 14 08:31:53 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 73 s, deadline 10000 us
+decisions 19, deadline misses 0
+latency p50 259 us, p99 586 us, max 586 us, mean 299 us
+packets valid 19, stale 0, rejected 0, replies 19, send errors 0
+node 1: HIJAU (threshold), online, 93.1 cm, seq 94, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: PUT weather_station 200 in 0.02 s (node 1 seq 94, 93.1 cm, HIJAU)
+Mon Dec 14 08:31:56 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 76 s, deadline 10000 us
+decisions 20, deadline misses 0
+latency p50 259 us, p99 586 us, max 586 us, mean 300 us
+packets valid 20, stale 0, rejected 0, replies 20, send errors 0
+node 1: HIJAU (threshold), online, 93.1 cm, seq 95, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: PUT weather_station 200 in 0.02 s (node 1 seq 95, 93.1 cm, HIJAU)
+$ cat /dev/canalguard/status
+{
+  "gateway": "canalguardd", "status_version": 1, "uptime_s": 77, "deadline_us": 10000,
+  "decisions": 20, "deadline_misses": 0,
+  "latency_us": {"p50": 259, "p99": 586, "max": 586, "mean": 300},
+  "packets": {"valid": 20, "stale": 0, "rejected": 0, "replies": 20, "send_errors": 0},
+  "nodes": [
+    {"id": 1, "online": true, "age_ms": 2654, "level": "HIJAU", "level_num": 0, "source": "threshold", "distance_cm": 93.1, "rise_cm_min": 0.0, "eta_merah_s": null,
+     "temp_c": 32.9, "hum_pct": 74.8, "wind_ms": 0.0, "light_lux": 5.3, "rain_mm": 0.00, "battery_v": 11.43, "sensor_flags": 31, "node_level": "HIJAU", "node_mode": "GATEWAY", "last_rtt_ms": 21, "seq": 95}
+  ]
+}
+Mon Dec 14 08:31:59 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 80 s, deadline 10000 us
+decisions 21, deadline misses 0
+latency p50 272 us, p99 586 us, max 586 us, mean 301 us
+packets valid 21, stale 0, rejected 0, replies 21, send errors 0
+node 1: HIJAU (threshold), online, 93.1 cm, seq 96, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: PUT weather_station 200 in 0.03 s (node 1 seq 96, 93.1 cm, HIJAU)
+Mon Dec 14 08:32:03 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 83 s, deadline 10000 us
+decisions 22, deadline misses 0
+latency p50 272 us, p99 586 us, max 586 us, mean 303 us
+packets valid 22, stale 0, rejected 0, replies 22, send errors 0
+node 1: HIJAU (threshold), online, 93.1 cm, seq 97, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: POST weather_history 200 in 0.02 s
+Mon Dec 14 08:32:06 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 86 s, deadline 10000 us
+decisions 23, deadline misses 0
+latency p50 272 us, p99 586 us, max 586 us, mean 300 us
+packets valid 23, stale 0, rejected 0, replies 23, send errors 0
+node 1: HIJAU (threshold), online, 93.1 cm, seq 98, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: PUT weather_station 200 in 0.03 s (node 1 seq 98, 93.1 cm, HIJAU)
+Mon Dec 14 08:32:09 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 89 s, deadline 10000 us
+decisions 25, deadline misses 0
+latency p50 259 us, p99 586 us, max 586 us, mean 294 us
+packets valid 25, stale 0, rejected 0, replies 25, send errors 0
+node 1: HIJAU (threshold), online, 93.1 cm, seq 100, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: PUT weather_station 200 in 0.03 s (node 1 seq 99, 93.1 cm, HIJAU)
+$ cat /dev/canalguard/status
+{
+  "gateway": "canalguardd", "status_version": 1, "uptime_s": 89, "deadline_us": 10000,
+  "decisions": 25, "deadline_misses": 0,
+  "latency_us": {"p50": 259, "p99": 586, "max": 586, "mean": 294},
+  "packets": {"valid": 25, "stale": 0, "rejected": 0, "replies": 25, "send_errors": 0},
+  "nodes": [
+    {"id": 1, "online": true, "age_ms": 100, "level": "HIJAU", "level_num": 0, "source": "threshold", "distance_cm": 93.1, "rise_cm_min": -0.0, "eta_merah_s": null,
+     "temp_c": 32.9, "hum_pct": 74.8, "wind_ms": 0.0, "light_lux": 5.3, "rain_mm": 0.00, "battery_v": 11.43, "sensor_flags": 31, "node_level": "HIJAU", "node_mode": "GATEWAY", "last_rtt_ms": 9, "seq": 100}
+  ]
+}
+Mon Dec 14 08:32:12 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 92 s, deadline 10000 us
+decisions 26, deadline misses 0
+latency p50 253 us, p99 586 us, max 586 us, mean 292 us
+packets valid 26, stale 0, rejected 0, replies 26, send errors 0
+node 1: HIJAU (threshold), online, 93.1 cm, seq 101, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: PUT weather_station 200 in 0.03 s (node 1 seq 100, 93.1 cm, HIJAU)
+Mon Dec 14 08:32:15 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 95 s, deadline 10000 us
+decisions 27, deadline misses 0
+latency p50 257 us, p99 586 us, max 586 us, mean 290 us
+packets valid 27, stale 0, rejected 0, replies 27, send errors 0
+node 1: HIJAU (threshold), online, 93.1 cm, seq 102, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: PUT weather_station 200 in 0.03 s (node 1 seq 101, 93.1 cm, HIJAU)
+Mon Dec 14 08:32:18 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 98 s, deadline 10000 us
+decisions 28, deadline misses 0
+latency p50 257 us, p99 586 us, max 586 us, mean 298 us
+packets valid 28, stale 0, rejected 0, replies 28, send errors 0
+node 1: HIJAU (threshold), online, 93.1 cm, seq 103, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: PUT weather_station 200 in 0.02 s (node 1 seq 102, 93.1 cm, HIJAU)
+Mon Dec 14 08:32:21 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 101 s, deadline 10000 us
+decisions 29, deadline misses 0
+latency p50 259 us, p99 586 us, max 586 us, mean 297 us
+packets valid 29, stale 0, rejected 0, replies 29, send errors 0
+node 1: HIJAU (threshold), online, 93.1 cm, seq 104, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: PUT weather_station 200 in 0.02 s (node 1 seq 103, 93.1 cm, HIJAU)
+$ cat /dev/canalguard/status
+{
+  "gateway": "canalguardd", "status_version": 1, "uptime_s": 101, "deadline_us": 10000,
+  "decisions": 29, "deadline_misses": 0,
+  "latency_us": {"p50": 259, "p99": 586, "max": 586, "mean": 297},
+  "packets": {"valid": 29, "stale": 0, "rejected": 0, "replies": 29, "send_errors": 0},
+  "nodes": [
+    {"id": 1, "online": true, "age_ms": 559, "level": "HIJAU", "level_num": 0, "source": "threshold", "distance_cm": 93.1, "rise_cm_min": -0.0, "eta_merah_s": null,
+     "temp_c": 32.9, "hum_pct": 74.9, "wind_ms": 0.0, "light_lux": 5.3, "rain_mm": 0.00, "battery_v": 11.43, "sensor_flags": 31, "node_level": "HIJAU", "node_mode": "GATEWAY", "last_rtt_ms": 9, "seq": 104}
+  ]
+}
+Mon Dec 14 08:32:24 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 105 s, deadline 10000 us
+decisions 30, deadline misses 0
+latency p50 259 us, p99 586 us, max 586 us, mean 300 us
+packets valid 30, stale 0, rejected 0, replies 30, send errors 0
+node 1: HIJAU (threshold), online, 93.1 cm, seq 105, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: PUT weather_station 200 in 0.02 s (node 1 seq 104, 93.1 cm, HIJAU)
+Mon Dec 14 08:32:28 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 108 s, deadline 10000 us
+decisions 31, deadline misses 0
+latency p50 272 us, p99 715 us, max 715 us, mean 313 us
+packets valid 31, stale 0, rejected 0, replies 31, send errors 0
+node 1: HIJAU (threshold), online, 93.1 cm, seq 106, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: PUT weather_station 200 in 0.03 s (node 1 seq 105, 93.1 cm, HIJAU)
+Mon Dec 14 08:32:31 WIB 2026
+$ cat /dev/canalguard/stats
+canalguardd up 111 s, deadline 10000 us
+decisions 32, deadline misses 0
+latency p50 272 us, p99 715 us, max 715 us, mean 315 us
+packets valid 32, stale 0, rejected 0, replies 32, send errors 0
+node 1: HIJAU (threshold), online, 93.1 cm, seq 107, node mode GATEWAY
+$ tail -n 1 /tmp/cloud.log
+cg-cloud: PUT weather_station 200 in 0.03 s (node 1 seq 106, 93.1 cm, HIJAU)

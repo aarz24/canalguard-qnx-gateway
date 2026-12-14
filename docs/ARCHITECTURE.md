@@ -22,9 +22,8 @@ Current timing results are in [TIMING.md](TIMING.md); raw output in [results/](r
                                                    CanalGuard Flutter app (dashboard + gateway card)
 ```
 
-- The gateway decides; the node shows the higher of the gateway's level and its own (a safety
-  floor). If the gateway hasn't answered for 10 s, the node switches to FALLBACK: it uses its
-  own thresholds and uploads to Firebase by itself, like the original v1 design.
+- The node requests the higher of the gateway's level and its own. After 10 s without a
+  reply it uses local thresholds and hands snapshots to its own Firebase upload task.
 - The wire format is in `proto/canalguard_proto.h`: packed little-endian structs, CRC-32
   (zlib) over every byte before the CRC field. `tools/cg_probe.py` is a second, independent
   implementation in Python used to cross-check it.
@@ -132,9 +131,10 @@ with `canalguardd`, and its only link to the gateway is a QNX message.
   | `uptime_s`, `updated_at` | gateway uptime; Firebase server time of this upload |
 
 - **History:** every 60 s the same reading is POSTed to `/weather_history.json`.
-- **When the node is offline** (no valid packet for 10 s) `cg-cloud` stops uploading. The node
-  is in FALLBACK by then and uploads by itself; its PUT replaces the object without the
-  `gateway` field, so the app sees that the gateway is out of the loop.
+- **When the node is offline** (no valid packet for 10 s) `cg-cloud` stops uploading. A
+  powered node with Wi-Fi can send its own PUT after losing gateway replies. That PUT
+  replaces the `gateway` field with top-level `node_mode`, `node_level`, `node_id` and
+  `sensor_flags`. Check the timestamp before interpreting any last known mode.
 - **HTTPS:** libcurl 8.8.0 with OpenSSL 3.0 from QNX SDP 8.0. The server certificate is
   verified against the Mozilla CA bundle (`third_party/cacert.pem`, downloaded by
   `gateway/scripts/get-cacert.ps1` and checked against curl.se's SHA-256). Connect timeout 3 s,
@@ -148,25 +148,61 @@ with `canalguardd`, and its only link to the gateway is a QNX message.
 
 ## Sensor node firmware v2 (`firmware/sensor_node`)
 
-Same hardware and sensors as v1. Each 3 s cycle:
+The node uses the v1 hardware and aims to start a measurement every 3 s.
 
 1. Read the sensors and compute the node's own level (same thresholds as v1).
 2. Send a `cg_telemetry_t` to the gateway and wait up to 300 ms for the matching command. With
    no reply after 150 ms, send the same packet once more: the home WiFi loses packets in short
    bursts, and the gateway answers a repeat without counting it as a new reading.
-3. Show the higher of the gateway's level and the node's own level on the 3-color display,
-   through the same ESP-NOW packet as v1 (the display firmware is unchanged).
+3. Request the higher of the gateway's level and the node's own level using the same
+   ESP-NOW packet as v1. A successful send request cannot confirm physical display motion.
 
 - **GATEWAY / FALLBACK:** after 10 s without a reply, the node reports FALLBACK and uses only its
   own level. The first reply brings it back to GATEWAY.
-- **Uploads:** while the gateway answers, `cg-cloud` uploads and the node's loop never waits on
-  HTTPS. After 10 s without a reply (counted from boot, too) the node uploads by itself, like v1.
+- **Uploads.** While the gateway answers, `cg-cloud` uploads. After 10 s of silence, measured
+  from boot or the latest acknowledged packet, the ESP32 queues fallback uploads if Wi-Fi
+  is connected. The normal sensor loop never waits for HTTPS.
 - **WiFi** reconnects in the background; the node keeps measuring and alerting meanwhile.
 - **Smoothing** of the distance starts from the first real echo. Starting from v1's 120 cm
   default looked like a fast rise to the forecast for the first ~20 s after boot.
 - **Demo build** (`pio run -e esp32dev_slowcloud`): v1 behaviour (no gateway, alerts and uploads
   in one loop) with every Firebase request blocking 5 s first, like a request that runs into
   its timeout. Only for "before" footage.
+
+### Reading the USB diagnostics
+
+The normal build prints `[PING]` once per group of five ultrasonic triggers. It spaces them
+at least 60 ms apart and waits up to 35 ms for each echo. The four counts cover valid
+distances, timeouts, distances below 20 cm and distances above 500 cm. With zero valid
+pings, the node holds its last distance or the initial default and clears the ultrasonic
+validity bit. The displayed distance is smoothed, so it can lag a moving target.
+
+The `[CYCLE]` line reports milliseconds between measurement starts, time spent reading
+the sensors and elapsed time through the alert request. The first interval is zero.
+The two RS485 reads can still time out during acquisition. These figures measure the
+ESP32 loop separately from QNX decision latency and from the mechanical response.
+
+### Direct uploads during fallback
+
+One FreeRTOS task owns the HTTPS client. It receives a fixed-size copy of the latest
+snapshot through a one-slot queue. A new snapshot, a gateway acknowledgment or Wi-Fi
+loss invalidates an older upload ticket. The task rechecks ownership and the 10 s age
+limit before each HTTP write. A request already sent can still complete. After a
+successful live PUT, history is eligible every 60 s. An unsuccessful history POST
+leaves it due for the next current reading.
+
+The node sets separate timeouts of 3 s for connecting, 5 s for the TLS handshake and
+5 s for HTTP reads. These settings do not bound the entire transaction. The ESP32
+prototype skips certificate verification on this fallback path.
+
+Run the queue policy test from `firmware/sensor_node` on a host with a C++11 compiler.
+It checks upload ownership, replacement, expiry across timer rollover and history retry.
+
+```sh
+mkdir -p build
+g++ -std=c++11 -Wall -Wextra test/fallback_policy_test.cpp -o build/fallback-test
+./build/fallback-test
+```
 
 ## Rise-rate forecast and early KUNING (`gateway/src/forecast.c`, `gateway/src/gateway_core.c`)
 

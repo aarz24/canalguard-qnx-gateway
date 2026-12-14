@@ -1,0 +1,353 @@
+# COM7 115200  |  2026-12-14T08:30:57.690248+07:00  |  ESP-NOW send request only
+   9.248  [DHT22]      Temp: 32.8°C | Hum: 74.9%
+   9.269  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+   9.297  [ULTRASONIC]  93.1 cm (Median of 5 valid pings | Temp: 32.8°C | v=351.2 m/s)
+   9.305  [LIGHT]      5.3 lux
+   9.319  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+   9.333  [RAIN]       Tips: 0 | Total: 0.00 mm
+   9.347  [BATTERY]    11.44V (A0: 2.837V | ADC: 22699)
+   9.373  [GATEWAY]    #76 -> HIJAU (threshold) | decided in 188 us | round trip 16 ms
+   9.391  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+   9.411  [ESP-NOW]    Sent #76 level=0 (HIJAU) dist=93.1 cm OK
+   9.438  [CYCLE]      interval=3009 ms acquisition=525 ms through_alert=553 ms
+   9.501  [DHT22]      Temp: 32.8°C | Hum: 74.5%
+   9.520  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+   9.552  [ULTRASONIC]  93.1 cm (Median of 5 valid pings | Temp: 32.8°C | v=351.2 m/s)
+   9.560  [LIGHT]      5.3 lux
+   9.575  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+   9.590  [RAIN]       Tips: 0 | Total: 0.00 mm
+   9.609  [BATTERY]    11.44V (A0: 2.837V | ADC: 22699)
+   9.647  [GATEWAY]    #77 -> HIJAU (threshold) | decided in 186 us | round trip 11 ms
+   9.675  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+   9.699  [ESP-NOW]    Sent #77 level=0 (HIJAU) dist=93.1 cm OK
+   9.733  [CYCLE]      interval=3003 ms acquisition=526 ms through_alert=549 ms
+   9.791  [DHT22]      Temp: 32.8°C | Hum: 74.7%
+   9.814  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+   9.849  [ULTRASONIC]  93.1 cm (Median of 5 valid pings | Temp: 32.8°C | v=351.2 m/s)
+   9.859  [LIGHT]      5.3 lux
+   9.873  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+   9.883  [RAIN]       Tips: 0 | Total: 0.00 mm
+   9.895  [BATTERY]    11.44V (A0: 2.837V | ADC: 22699)
+   9.919  [GATEWAY]    #78 -> HIJAU (threshold) | decided in 175 us | round trip 9 ms
+   9.941  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+   9.961  [ESP-NOW]    Sent #78 level=0 (HIJAU) dist=93.1 cm OK
+   9.991  [CYCLE]      interval=3009 ms acquisition=525 ms through_alert=546 ms
+  10.053  [DHT22]      Temp: 32.8°C | Hum: 74.4%
+  10.078  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  10.107  [ULTRASONIC]  93.1 cm (Median of 5 valid pings | Temp: 32.8°C | v=351.2 m/s)
+  10.115  [LIGHT]      5.3 lux
+  10.131  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  10.144  [RAIN]       Tips: 0 | Total: 0.00 mm
+  10.163  [BATTERY]    11.44V (A0: 2.837V | ADC: 22699)
+  10.197  [GATEWAY]    #79 -> HIJAU (threshold) | decided in 224 us | round trip 9 ms
+  10.224  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  10.245  [ESP-NOW]    Sent #79 level=0 (HIJAU) dist=93.1 cm OK
+  10.271  [CYCLE]      interval=3006 ms acquisition=526 ms through_alert=547 ms
+  12.199  [DHT22]      Temp: 32.8°C | Hum: 74.7%
+  12.431  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  12.463  [ULTRASONIC]  93.1 cm (Median of 5 valid pings | Temp: 32.8°C | v=351.2 m/s)
+  12.472  [LIGHT]      5.3 lux
+  12.559  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  12.601  [RAIN]       Tips: 0 | Total: 0.00 mm
+  12.677  [BATTERY]    11.44V (A0: 2.837V | ADC: 22698)
+  12.713  [GATEWAY]    #80 -> HIJAU (threshold) | decided in 539 us | round trip 8 ms
+  12.743  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  12.765  [ESP-NOW]    Sent #80 level=0 (HIJAU) dist=93.1 cm OK
+  12.793  [CYCLE]      interval=3007 ms acquisition=525 ms through_alert=545 ms
+  15.222  [DHT22]      Temp: 32.8°C | Hum: 74.9%
+  15.431  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  15.467  [ULTRASONIC]  93.1 cm (Median of 5 valid pings | Temp: 32.8°C | v=351.2 m/s)
+  15.476  [LIGHT]      5.3 lux
+  15.558  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  15.613  [RAIN]       Tips: 0 | Total: 0.00 mm
+  15.681  [BATTERY]    11.44V (A0: 2.837V | ADC: 22698)
+  15.703  [GATEWAY]    #81 -> HIJAU (threshold) | decided in 271 us | round trip 9 ms
+  15.725  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  15.745  [ESP-NOW]    Sent #81 level=0 (HIJAU) dist=93.1 cm OK
+  15.771  [CYCLE]      interval=3005 ms acquisition=524 ms through_alert=545 ms
+  18.215  [DHT22]      Temp: 32.8°C | Hum: 74.5%
+  18.445  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  18.475  [ULTRASONIC]  93.1 cm (Median of 5 valid pings | Temp: 32.8°C | v=351.2 m/s)
+  18.483  [LIGHT]      5.3 lux
+  18.561  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  18.617  [RAIN]       Tips: 0 | Total: 0.00 mm
+  18.691  [BATTERY]    11.44V (A0: 2.837V | ADC: 22698)
+  18.717  [GATEWAY]    #82 -> HIJAU (threshold) | decided in 212 us | round trip 17 ms
+  18.743  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  18.767  [ESP-NOW]    Sent #82 level=0 (HIJAU) dist=93.1 cm OK
+  18.797  [CYCLE]      interval=3005 ms acquisition=525 ms through_alert=554 ms
+  21.215  [DHT22]      Temp: 32.8°C | Hum: 74.8%
+  21.435  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  21.467  [ULTRASONIC]  93.1 cm (Median of 5 valid pings | Temp: 32.8°C | v=351.2 m/s)
+  21.477  [LIGHT]      5.3 lux
+  21.565  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  21.619  [RAIN]       Tips: 0 | Total: 0.00 mm
+  21.697  [BATTERY]    11.44V (A0: 2.837V | ADC: 22699)
+  21.737  [GATEWAY]    #83 -> HIJAU (threshold) | decided in 158 us | round trip 9 ms
+  21.765  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  21.785  [ESP-NOW]    Sent #83 level=0 (HIJAU) dist=93.1 cm OK
+  21.810  [CYCLE]      interval=3004 ms acquisition=525 ms through_alert=546 ms
+  24.221  [DHT22]      Temp: 32.8°C | Hum: 74.9%
+  24.447  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  24.475  [ULTRASONIC]  93.1 cm (Median of 5 valid pings | Temp: 32.8°C | v=351.2 m/s)
+  24.483  [LIGHT]      5.3 lux
+  24.570  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  24.627  [RAIN]       Tips: 0 | Total: 0.00 mm
+  24.705  [BATTERY]    11.44V (A0: 2.837V | ADC: 22698)
+  24.733  [GATEWAY]    #84 -> HIJAU (threshold) | decided in 154 us | round trip 8 ms
+  24.759  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  24.777  [ESP-NOW]    Sent #84 level=0 (HIJAU) dist=93.1 cm OK
+  24.805  [CYCLE]      interval=3006 ms acquisition=525 ms through_alert=545 ms
+  27.211  [DHT22]      Temp: 32.8°C | Hum: 75.0%
+  27.462  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  27.489  [ULTRASONIC]  93.1 cm (Median of 5 valid pings | Temp: 32.8°C | v=351.2 m/s)
+  27.496  [LIGHT]      5.3 lux
+  27.575  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  27.623  [RAIN]       Tips: 0 | Total: 0.00 mm
+  27.715  [BATTERY]    11.44V (A0: 2.837V | ADC: 22699)
+  27.757  [GATEWAY]    #85 -> HIJAU (threshold) | decided in 254 us | round trip 10 ms
+  27.781  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  27.803  [ESP-NOW]    Sent #85 level=0 (HIJAU) dist=93.1 cm OK
+  27.833  [CYCLE]      interval=3005 ms acquisition=525 ms through_alert=547 ms
+  30.223  [DHT22]      Temp: 32.8°C | Hum: 75.0%
+  30.459  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  30.487  [ULTRASONIC]  93.1 cm (Median of 5 valid pings | Temp: 32.8°C | v=351.2 m/s)
+  30.495  [LIGHT]      5.3 lux
+  30.583  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  30.631  [RAIN]       Tips: 0 | Total: 0.00 mm
+  30.712  [BATTERY]    11.44V (A0: 2.837V | ADC: 22698)
+  30.741  [GATEWAY]    #86 -> HIJAU (threshold) | decided in 143 us | round trip 11 ms
+  30.772  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  30.795  [ESP-NOW]    Sent #86 level=0 (HIJAU) dist=93.1 cm OK
+  30.824  [CYCLE]      interval=3007 ms acquisition=524 ms through_alert=547 ms
+  33.239  [DHT22]      Temp: 32.8°C | Hum: 74.9%
+  33.471  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  33.511  [ULTRASONIC]  92.9 cm (Median of 5 valid pings | Temp: 32.8°C | v=351.2 m/s)
+  33.519  [LIGHT]      5.3 lux
+  33.597  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  33.641  [RAIN]       Tips: 0 | Total: 0.00 mm
+  33.715  [BATTERY]    11.44V (A0: 2.837V | ADC: 22699)
+  33.743  [GATEWAY]    #87 -> HIJAU (threshold) | decided in 319 us | round trip 10 ms
+  33.763  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  33.783  [ESP-NOW]    Sent #87 level=0 (HIJAU) dist=92.9 cm OK
+  33.809  [CYCLE]      interval=3007 ms acquisition=524 ms through_alert=546 ms
+  36.233  [DHT22]      Temp: 32.9°C | Hum: 74.9%
+  36.479  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  36.507  [ULTRASONIC]  93.0 cm (Median of 5 valid pings | Temp: 32.9°C | v=351.2 m/s)
+  36.515  [LIGHT]      5.3 lux
+  36.597  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  36.652  [RAIN]       Tips: 0 | Total: 0.00 mm
+  36.731  [BATTERY]    11.44V (A0: 2.837V | ADC: 22698)
+  36.765  [GATEWAY]    #88 -> HIJAU (threshold) | decided in 148 us | round trip 8 ms
+  36.790  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  36.809  [ESP-NOW]    Sent #88 level=0 (HIJAU) dist=93.0 cm OK
+  36.835  [CYCLE]      interval=3006 ms acquisition=526 ms through_alert=546 ms
+  39.249  [DHT22]      Temp: 32.9°C | Hum: 74.9%
+  39.484  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  39.515  [ULTRASONIC]  93.0 cm (Median of 5 valid pings | Temp: 32.9°C | v=351.2 m/s)
+  39.521  [LIGHT]      5.3 lux
+  39.607  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  39.647  [RAIN]       Tips: 0 | Total: 0.00 mm
+  39.734  [BATTERY]    11.44V (A0: 2.837V | ADC: 22698)
+  39.761  [GATEWAY]    #89 -> HIJAU (threshold) | decided in 177 us | round trip 12 ms
+  39.783  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  39.810  [ESP-NOW]    Sent #89 level=0 (HIJAU) dist=93.0 cm OK
+  39.843  [CYCLE]      interval=3006 ms acquisition=524 ms through_alert=548 ms
+  42.242  [DHT22]      Temp: 32.9°C | Hum: 74.9%
+  42.484  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  42.510  [ULTRASONIC]  93.0 cm (Median of 5 valid pings | Temp: 32.9°C | v=351.2 m/s)
+  42.517  [LIGHT]      5.3 lux
+  42.607  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  42.661  [RAIN]       Tips: 0 | Total: 0.00 mm
+  42.737  [BATTERY]    11.44V (A0: 2.837V | ADC: 22698)
+  42.765  [GATEWAY]    #90 -> HIJAU (threshold) | decided in 158 us | round trip 9 ms
+  42.789  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  42.807  [ESP-NOW]    Sent #90 level=0 (HIJAU) dist=93.0 cm OK
+  42.833  [CYCLE]      interval=3008 ms acquisition=525 ms through_alert=546 ms
+  45.263  [DHT22]      Temp: 32.9°C | Hum: 74.9%
+  45.496  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  45.539  [ULTRASONIC]  93.0 cm (Median of 5 valid pings | Temp: 32.9°C | v=351.2 m/s)
+  45.547  [LIGHT]      5.3 lux
+  45.619  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  45.672  [RAIN]       Tips: 0 | Total: 0.00 mm
+  45.745  [BATTERY]    11.44V (A0: 2.837V | ADC: 22698)
+  45.773  [GATEWAY]    #91 -> HIJAU (threshold) | decided in 194 us | round trip 17 ms
+  45.797  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  45.817  [ESP-NOW]    Sent #91 level=0 (HIJAU) dist=93.0 cm OK
+  45.845  [CYCLE]      interval=3006 ms acquisition=525 ms through_alert=554 ms
+  48.263  [DHT22]      Temp: 32.9°C | Hum: 74.8%
+  48.500  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  48.531  [ULTRASONIC]  93.1 cm (Median of 5 valid pings | Temp: 32.9°C | v=351.2 m/s)
+  48.538  [LIGHT]      5.3 lux
+  48.619  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  48.671  [RAIN]       Tips: 0 | Total: 0.00 mm
+  48.746  [BATTERY]    11.44V (A0: 2.837V | ADC: 22698)
+  48.772  [GATEWAY]    #92 -> HIJAU (threshold) | decided in 194 us | round trip 12 ms
+  48.797  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  48.817  [ESP-NOW]    Sent #92 level=0 (HIJAU) dist=93.1 cm OK
+  48.845  [CYCLE]      interval=3004 ms acquisition=524 ms through_alert=548 ms
+  51.259  [DHT22]      Temp: 32.9°C | Hum: 74.8%
+  51.501  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  51.531  [ULTRASONIC]  93.1 cm (Median of 5 valid pings | Temp: 32.9°C | v=351.2 m/s)
+  51.538  [LIGHT]      5.3 lux
+  51.629  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  51.681  [RAIN]       Tips: 0 | Total: 0.00 mm
+  51.761  [BATTERY]    11.43V (A0: 2.837V | ADC: 22697)
+  51.788  [GATEWAY]    #93 -> HIJAU (threshold) | decided in 163 us | round trip 9 ms
+  51.809  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  51.831  [ESP-NOW]    Sent #93 level=0 (HIJAU) dist=93.1 cm OK
+  51.855  [CYCLE]      interval=3008 ms acquisition=524 ms through_alert=545 ms
+  54.265  [DHT22]      Temp: 32.9°C | Hum: 74.8%
+  54.503  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  54.524  [ULTRASONIC]  93.1 cm (Median of 5 valid pings | Temp: 32.9°C | v=351.2 m/s)
+  54.529  [LIGHT]      5.3 lux
+  54.633  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  54.689  [RAIN]       Tips: 0 | Total: 0.00 mm
+  54.766  [BATTERY]    11.43V (A0: 2.837V | ADC: 22698)
+  54.796  [GATEWAY]    #94 -> HIJAU (threshold) | decided in 267 us | round trip 21 ms
+  54.819  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  54.839  [ESP-NOW]    Sent #94 level=0 (HIJAU) dist=93.1 cm OK
+  54.861  [CYCLE]      interval=3005 ms acquisition=524 ms through_alert=557 ms
+  57.295  [DHT22]      Temp: 32.9°C | Hum: 74.8%
+  57.525  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  57.555  [ULTRASONIC]  93.1 cm (Median of 5 valid pings | Temp: 32.9°C | v=351.2 m/s)
+  57.563  [LIGHT]      5.3 lux
+  57.639  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  57.693  [RAIN]       Tips: 0 | Total: 0.00 mm
+  57.769  [BATTERY]    11.43V (A0: 2.837V | ADC: 22697)
+  57.799  [GATEWAY]    #95 -> HIJAU (threshold) | decided in 232 us | round trip 10 ms
+  57.825  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  57.845  [ESP-NOW]    Sent #95 level=0 (HIJAU) dist=93.1 cm OK
+  57.872  [CYCLE]      interval=3007 ms acquisition=526 ms through_alert=548 ms
+  60.276  [DHT22]      Temp: 32.9°C | Hum: 74.7%
+  60.520  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  60.545  [ULTRASONIC]  93.1 cm (Median of 5 valid pings | Temp: 32.9°C | v=351.3 m/s)
+  60.553  [LIGHT]      5.3 lux
+  60.647  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  60.697  [RAIN]       Tips: 0 | Total: 0.00 mm
+  60.783  [BATTERY]    11.43V (A0: 2.837V | ADC: 22697)
+  60.817  [GATEWAY]    #96 -> HIJAU (threshold) | decided in 221 us | round trip 8 ms
+  60.845  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  60.866  [ESP-NOW]    Sent #96 level=0 (HIJAU) dist=93.1 cm OK
+  60.893  [CYCLE]      interval=3008 ms acquisition=524 ms through_alert=544 ms
+  63.277  [DHT22]      Temp: 32.9°C | Hum: 74.8%
+  63.523  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  63.555  [ULTRASONIC]  93.1 cm (Median of 5 valid pings | Temp: 32.9°C | v=351.2 m/s)
+  63.561  [LIGHT]      5.3 lux
+  63.649  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  63.701  [RAIN]       Tips: 0 | Total: 0.00 mm
+  63.777  [BATTERY]    11.43V (A0: 2.837V | ADC: 22697)
+  63.799  [GATEWAY]    #97 -> HIJAU (threshold) | decided in 261 us | round trip 11 ms
+  63.819  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  63.837  [ESP-NOW]    Sent #97 level=0 (HIJAU) dist=93.1 cm OK
+  63.863  [CYCLE]      interval=3004 ms acquisition=525 ms through_alert=548 ms
+  66.313  [DHT22]      Temp: 32.9°C | Hum: 74.8%
+  66.545  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  66.581  [ULTRASONIC]  93.1 cm (Median of 5 valid pings | Temp: 32.9°C | v=351.2 m/s)
+  66.593  [LIGHT]      5.3 lux
+  66.658  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  66.709  [RAIN]       Tips: 0 | Total: 0.00 mm
+  66.793  [BATTERY]    11.43V (A0: 2.837V | ADC: 22697)
+  66.823  [GATEWAY]    #98 -> HIJAU (threshold) | decided in 170 us | round trip 18 ms
+  66.849  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  66.871  [ESP-NOW]    Sent #98 level=0 (HIJAU) dist=93.1 cm OK
+  66.897  [CYCLE]      interval=3008 ms acquisition=525 ms through_alert=555 ms
+  69.301  [DHT22]      Temp: 32.9°C | Hum: 74.8%
+  69.549  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  69.575  [ULTRASONIC]  93.1 cm (Median of 5 valid pings | Temp: 32.9°C | v=351.2 m/s)
+  69.582  [LIGHT]      5.3 lux
+  69.665  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  69.723  [RAIN]       Tips: 0 | Total: 0.00 mm
+  69.797  [BATTERY]    11.43V (A0: 2.837V | ADC: 22697)
+  69.828  [GATEWAY]    #99 -> HIJAU (threshold) | decided in 146 us | round trip 9 ms
+  69.854  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  69.869  [ESP-NOW]    Sent #99 level=0 (HIJAU) dist=93.1 cm OK
+  69.892  [CYCLE]      interval=3005 ms acquisition=526 ms through_alert=547 ms
+  72.316  [DHT22]      Temp: 32.9°C | Hum: 74.8%
+  72.547  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  72.578  [ULTRASONIC]  93.1 cm (Median of 5 valid pings | Temp: 32.9°C | v=351.2 m/s)
+  72.583  [LIGHT]      5.3 lux
+  72.672  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  72.728  [RAIN]       Tips: 0 | Total: 0.00 mm
+  72.801  [BATTERY]    11.43V (A0: 2.837V | ADC: 22697)
+  72.829  [GATEWAY]    #100 -> HIJAU (threshold) | decided in 163 us | round trip 8 ms
+  72.863  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  72.883  [ESP-NOW]    Sent #100 level=0 (HIJAU) dist=93.1 cm OK
+  72.923  [CYCLE]      interval=3007 ms acquisition=525 ms through_alert=545 ms
+  75.321  [DHT22]      Temp: 32.9°C | Hum: 74.8%
+  75.560  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  75.599  [ULTRASONIC]  93.1 cm (Median of 5 valid pings | Temp: 32.9°C | v=351.2 m/s)
+  75.611  [LIGHT]      5.3 lux
+  75.675  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  75.728  [RAIN]       Tips: 0 | Total: 0.00 mm
+  75.812  [BATTERY]    11.43V (A0: 2.837V | ADC: 22697)
+  75.859  [GATEWAY]    #101 -> HIJAU (threshold) | decided in 164 us | round trip 11 ms
+  75.887  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  75.907  [ESP-NOW]    Sent #101 level=0 (HIJAU) dist=93.1 cm OK
+  75.937  [CYCLE]      interval=3005 ms acquisition=524 ms through_alert=547 ms
+  78.309  [DHT22]      Temp: 32.9°C | Hum: 74.8%
+  78.553  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  78.575  [ULTRASONIC]  93.1 cm (Median of 5 valid pings | Temp: 32.9°C | v=351.2 m/s)
+  78.581  [LIGHT]      5.3 lux
+  78.681  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  78.737  [RAIN]       Tips: 0 | Total: 0.00 mm
+  78.815  [BATTERY]    11.43V (A0: 2.837V | ADC: 22697)
+  78.849  [GATEWAY]    #102 -> HIJAU (threshold) | decided in 187 us | round trip 8 ms
+  78.875  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  78.895  [ESP-NOW]    Sent #102 level=0 (HIJAU) dist=93.1 cm OK
+  78.917  [CYCLE]      interval=3007 ms acquisition=526 ms through_alert=546 ms
+  81.334  [DHT22]      Temp: 32.9°C | Hum: 74.8%
+  81.566  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  81.595  [ULTRASONIC]  93.1 cm (Median of 5 valid pings | Temp: 32.9°C | v=351.2 m/s)
+  81.602  [LIGHT]      5.3 lux
+  81.691  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  81.742  [RAIN]       Tips: 0 | Total: 0.00 mm
+  81.826  [BATTERY]    11.43V (A0: 2.837V | ADC: 22697)
+  81.855  [GATEWAY]    #103 -> HIJAU (threshold) | decided in 304 us | round trip 9 ms
+  81.879  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  81.900  [ESP-NOW]    Sent #103 level=0 (HIJAU) dist=93.1 cm OK
+  81.927  [CYCLE]      interval=3006 ms acquisition=526 ms through_alert=547 ms
+  84.335  [DHT22]      Temp: 32.9°C | Hum: 74.9%
+  84.571  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  84.599  [ULTRASONIC]  93.1 cm (Median of 5 valid pings | Temp: 32.9°C | v=351.2 m/s)
+  84.607  [LIGHT]      5.3 lux
+  84.693  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  84.745  [RAIN]       Tips: 0 | Total: 0.00 mm
+  84.821  [BATTERY]    11.43V (A0: 2.837V | ADC: 22697)
+  84.847  [GATEWAY]    #104 -> HIJAU (threshold) | decided in 196 us | round trip 16 ms
+  84.864  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  84.877  [ESP-NOW]    Sent #104 level=0 (HIJAU) dist=93.1 cm OK
+  84.895  [CYCLE]      interval=3007 ms acquisition=525 ms through_alert=553 ms
+  87.351  [DHT22]      Temp: 32.9°C | Hum: 74.9%
+  87.577  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  87.601  [ULTRASONIC]  93.1 cm (Median of 5 valid pings | Temp: 32.9°C | v=351.2 m/s)
+  87.607  [LIGHT]      5.3 lux
+  87.709  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  87.753  [RAIN]       Tips: 0 | Total: 0.00 mm
+  87.830  [BATTERY]    11.43V (A0: 2.837V | ADC: 22697)
+  87.857  [GATEWAY]    #105 -> HIJAU (threshold) | decided in 275 us | round trip 16 ms
+  87.883  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  87.909  [ESP-NOW]    Sent #105 level=0 (HIJAU) dist=93.1 cm OK
+  87.937  [CYCLE]      interval=3003 ms acquisition=525 ms through_alert=553 ms
+  90.327  [DHT22]      Temp: 32.9°C | Hum: 74.9%
+  90.577  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  90.603  [ULTRASONIC]  93.1 cm (Median of 5 valid pings | Temp: 32.9°C | v=351.2 m/s)
+  90.611  [LIGHT]      5.3 lux
+  90.709  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  90.751  [RAIN]       Tips: 0 | Total: 0.00 mm
+  90.840  [BATTERY]    11.43V (A0: 2.837V | ADC: 22697)
+  90.877  [GATEWAY]    #106 -> HIJAU (threshold) | decided in 610 us | round trip 12 ms
+  90.911  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  90.935  [ESP-NOW]    Sent #106 level=0 (HIJAU) dist=93.1 cm OK
+  90.959  [CYCLE]      interval=3003 ms acquisition=526 ms through_alert=550 ms
+  93.343  [DHT22]      Temp: 32.8°C | Hum: 74.9%
+  93.573  [PING]       valid=5 timeout=0 below20cm=0 above500cm=0
+  93.597  [ULTRASONIC]  93.1 cm (Median of 5 valid pings | Temp: 32.8°C | v=351.2 m/s)
+  93.605  [LIGHT]      5.3 lux
+  93.699  [WIND]       0.0 m/s (Raw: 0.0 m/s)
+  93.753  [RAIN]       Tips: 0 | Total: 0.00 mm
+  93.828  [BATTERY]    11.43V (A0: 2.837V | ADC: 22697)
+  93.857  [GATEWAY]    #107 -> HIJAU (threshold) | decided in 260 us | round trip 12 ms
+  93.881  [ALERT]      mode GATEWAY | gateway HIJAU, own HIJAU -> show HIJAU
+  93.901  [ESP-NOW]    Sent #107 level=0 (HIJAU) dist=93.1 cm OK
+  93.925  [CYCLE]      interval=3000 ms acquisition=524 ms through_alert=548 ms
